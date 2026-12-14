@@ -1,9 +1,7 @@
-"""Diagnóstico local sem modificar desenhos; python diagnostico.py."""
+"""Diagnóstico local sem modificar desenhos; python test_diagnostico.py 2026."""
 import argparse
 import json
-import urllib.request
 import unittest
-from unittest.mock import patch
 from cad_read_contract import ReadBridge
 from local_read_transport import transport
 
