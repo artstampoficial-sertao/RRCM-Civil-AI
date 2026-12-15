@@ -8,6 +8,7 @@ if not exist ".venv\Scripts\python.exe" (
 )
 ".venv\Scripts\python.exe" -m pip install -r requirements.txt || goto fail
 ".venv\Scripts\python.exe" -m unittest -v || goto fail
+".venv\Scripts\python.exe" -m unittest -v cad_read_contract local_read_transport || goto fail
 ollama pull qwen2.5:3b || goto fail
 echo Testes unitarios concluidos. Iniciando prototipo sem conexao CAD.
 ".venv\Scripts\python.exe" voice.py || goto fail
