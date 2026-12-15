@@ -5,6 +5,33 @@ import tempfile
 import wave
 import os
 
+import argparse
+import unicodedata
+from cad_read_contract import ReadBridge
+from local_read_transport import transport
+
+READ_COMMANDS = {
+    "listar superficies": "list_surfaces",
+    "listar lotes": "list_parcels",
+    "listar pontos": "list_points",
+    "listar pontos cogo": "list_points",
+    "informacoes do desenho": "document_info",
+}
+
+def route(command, bridge=None, fallback=None):
+    normalized = "".join(c for c in unicodedata.normalize("NFD", command.lower())
+                         if not unicodedata.combining(c)).strip().rstrip(".?!")
+    operation = READ_COMMANDS.get(normalized)
+    if operation:
+        if bridge is None:
+            return "Conexão CAD não habilitada."
+        try:
+            data = bridge.read(operation)
+        except Exception:
+            return "Não foi possível consultar a ponte CAD. Nenhuma alteração realizada."
+        return "Resultado da consulta: " + json.dumps(data, ensure_ascii=False)
+    return (fallback or ask)(command)
+
 def ask(prompt, model="qwen2.5:3b"):
     data=json.dumps({"model":model,"stream":False,"messages":[{"role":"system","content":"Responda em português brasileiro. Você não está conectado ao Civil 3D. Não afirme ter alterado desenhos."},{"role":"user","content":prompt}]}).encode()
     req=urllib.request.Request("http://127.0.0.1:11434/api/chat",data=data,headers={"Content-Type":"application/json"})
@@ -12,6 +39,12 @@ def ask(prompt, model="qwen2.5:3b"):
         return json.load(response)["message"]["content"]
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--civil", type=int, choices=(2026, 2027))
+    args = parser.parse_args()
+    bridge = ReadBridge(args.civil, transport) if args.civil else None
+    print("CAD:", args.civil or "desativado", "| somente leitura")
+    print("Comandos:", ", ".join(READ_COMMANDS))
     import sounddevice as sd
     import pyttsx3
     from faster_whisper import WhisperModel
@@ -42,7 +75,7 @@ def main():
                     os.unlink(path)
             if not command: continue
             print("Você:",command)
-            answer=ask(command)
+            answer=route(command, bridge)
             print("IA:",answer)
             speaker.say(answer); speaker.runAndWait()
         except Exception as exc:
