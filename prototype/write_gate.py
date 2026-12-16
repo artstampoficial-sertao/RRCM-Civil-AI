@@ -14,10 +14,13 @@ class WriteGate:
     def propose(self, document, operation, arguments):
         if not document or not operation:
             raise ValueError("Documento e operação obrigatórios")
+        now = self.clock()
+        self.pending = {key: item for key, item in self.pending.items()
+                        if item[0] > now}
         payload = json.dumps([self.version, document, operation, arguments],
                              sort_keys=True, allow_nan=False)
         token = secrets.token_urlsafe(24)
-        self.pending[token] = (self.clock() + 60, payload)
+        self.pending[token] = (now + 60, payload)
         return token
 
     def consume(self, token, document, operation, arguments):
@@ -54,5 +57,14 @@ if __name__ == "__main__":
             a, b = WriteGate(2026), WriteGate(2027)
             token = a.propose("demo", "create_point", {})
             self.assertFalse(b.consume(token, "demo", "create_point", {}))
+
+        def test_expired_entries_pruned(self):
+            now = [0]
+            gate = WriteGate(2026, lambda: now[0])
+            old = gate.propose('demo', 'create_point', {})
+            now[0] = 60
+            new = gate.propose('demo', 'create_point', {})
+            self.assertNotIn(old, gate.pending)
+            self.assertTrue(gate.consume(new, 'demo', 'create_point', {}))
 
     unittest.main()
