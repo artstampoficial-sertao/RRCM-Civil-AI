@@ -12,13 +12,23 @@ from local_read_transport import PORTS, transport
 
 DATA = {
     "document_info": {"name": "SYNTHETIC.dwg", "synthetic": True},
-    "list_surfaces": ["Terreno ficticio"],
-    "list_parcels": ["Lote ficticio"],
+    "list_surfaces": ["Terreno fictício"],
+    "list_parcels": ["Lote fictício"],
     "list_points": [{"number": 1, "easting": 100, "northing": 200, "elevation": 10}],
 }
 
 def handler(version):
     class Handler(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != "/health":
+                self.send_error(404); return
+            raw = json.dumps({"service": "rrcm-civil-bridge", "version": version,
+                              "mode": "synthetic"}).encode()
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers(); self.wfile.write(raw)
+
         def do_POST(self):
             result = {"version": version, "ok": False}
             try:
@@ -37,8 +47,7 @@ def handler(version):
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
-        def log_message(self, *args):
-            pass
+        def log_message(self, *args): pass
     return Handler
 
 class Tests(unittest.TestCase):
@@ -51,20 +60,17 @@ class Tests(unittest.TestCase):
                     bridge = ReadBridge(version, transport)
                     for op, expected in DATA.items():
                         self.assertEqual(bridge.read(op), expected)
-                    with self.assertRaises(ValueError):
-                        bridge.read("create_point")
+                    with self.assertRaises(ValueError): bridge.read("create_point")
                 finally:
-                    server.shutdown()
-                    worker.join()
+                    server.shutdown(); worker.join()
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("--civil", type=int, choices=PORTS, default=2026)
     parser.add_argument("--test", action="store_true")
     args = parser.parse_args()
-    if args.test:
-        unittest.main(argv=["cad_fixture"])
+    if args.test: unittest.main(argv=["cad_fixture"])
     else:
-        print("SIMULACAO: dados ficticios, nenhum Civil 3D conectado.")
+        print("SIMULAÇÃO: dados fictícios, nenhum Civil 3D conectado.")
         with HTTPServer(("127.0.0.1", PORTS[args.civil]), handler(args.civil)) as server:
             server.serve_forever()
