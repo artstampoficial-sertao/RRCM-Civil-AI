@@ -23,7 +23,7 @@ READ_COMMANDS = {
 # Include nominalized PT-BR actions because ASR commonly emits nouns rather
 # than imperatives (for example, "solicito a criação de um ponto").
 WRITE_INTENT = re.compile(
-    r"\\b(criar|crie|cria|criei|criado|criada|criacao|"
+    r"\b(criar|crie|cria|criei|criado|criada|criacao|"
     r"apagar|apague|apaga|apagado|excluir|exclua|exclui|excluido|exclusao|"
     r"remover|remova|remove|removido|remocao|alterar|altere|altera|alterado|alteracao|"
     r"editar|edite|edita|editado|edicao|modificar|modifique|modifica|modificado|modificacao|"
@@ -41,7 +41,7 @@ WRITE_INTENT = re.compile(
     r"exportar|exporte|exporta|exportacao|gerar|gere|gera|gerado|gerada|geracao|"
     r"desenhar|desenhe|desenha|faca|colocar|coloque|coloca|"
     r"tracar|trace|traca|tracado|gravacao|gravar|grave|salvar|salve|salva|salvamento|"
-    r"write|create|delete|remove|update|modify|add|erase)\\b"
+    r"write|create|delete|remove|update|modify|add|erase)\b"
 )
 
 
