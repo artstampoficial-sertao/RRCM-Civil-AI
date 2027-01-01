@@ -21,11 +21,25 @@ READ_COMMANDS = {
 
 # Fail closed before either a read or the conversational Ollama fallback.
 WRITE_INTENT = re.compile(
-    r"\b(criar|crie|cria|apagar|apague|apaga|excluir|exclua|"
-    r"remover|remova|alterar|altere|editar|edite|modificar|modifique|"
-    r"mover|mova|deslocar|desloque|inserir|insira|importar|importe|"
-    r"renomear|renomeie|explodir|exploda|recortar|recorte|"
-    r"estender|estenda|aparar|apare|salvar|grave|gravar)\b"
+    r"\\b(criar|crie|cria|criei|criado|criada|"
+    r"apagar|apague|apaga|apagado|excluir|exclua|exclui|excluido|"
+    r"remover|remova|remove|removido|alterar|altere|altera|alterado|"
+    r"editar|edite|edita|editado|modificar|modifique|modifica|modificado|"
+    r"mover|mova|move|movido|deslocar|desloque|desloca|"
+    r"inserir|insira|insere|inserido|importar|importe|importa|importado|"
+    r"renomear|renomeie|renomeia|renomeado|explodir|exploda|"
+    r"recortar|recorte|recorta|estender|estenda|estende|aparar|apare|"
+    r"adicionar|adicione|adiciona|adicionado|acrescentar|acrescente|acrescenta|"
+    r"incluir|inclua|inclui|incluido|incluida|copiar|copie|copia|"
+    r"duplicar|duplique|duplica|atualizar|atualize|atualiza|atualizado|"
+    r"corrigir|corrija|corrige|corrigido|ajustar|ajuste|ajusta|ajustado|"
+    r"configurar|configure|configura|configurado|definir|defina|define|definido|"
+    r"recalcular|recalcule|recalcula|reconstruir|reconstrua|reconstrui|"
+    r"rotacionar|rotacione|rotaciona|espelhar|espelhe|espelha|"
+    r"exportar|exporte|exporta|gerar|gere|gera|gerado|gerada|"
+    r"desenhar|desenhe|desenha|faca|colocar|coloque|coloca|"
+    r"tracar|trace|traca|gravar|grave|salvar|salve|salva|"
+    r"write|create|delete|remove|update|modify|add|erase)\\b"
 )
 
 
