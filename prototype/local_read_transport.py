@@ -45,7 +45,7 @@ def transport(request):
     if not isinstance(envelope, dict):
         raise ValueError("Invalid response envelope from CAD bridge")
     if envelope.get("version") != version:
-        raise ValueError("CAD bridge version mismatch")
+        raise RuntimeError("CAD bridge version mismatch")
     if envelope.get("ok") is not True or "data" not in envelope:
         raise RuntimeError("CAD bridge read failed")
     return envelope
@@ -104,7 +104,7 @@ class Tests(unittest.TestCase):
 
     def test_wrong_version_response_is_rejected(self):
         self._mock_response(b'{"version":2027,"ok":true,"data":[]}')
-        with self.assertRaisesRegex(ValueError, "version mismatch"):
+        with self.assertRaisesRegex(RuntimeError, "version mismatch"):
             transport({"version": 2026, "operation": "list_points"})
 
     def test_failed_or_incomplete_response_is_rejected(self):
