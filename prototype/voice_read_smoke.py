@@ -11,15 +11,23 @@ import unittest
 from cad_read_contract import ReadBridge
 from local_read_transport import transport
 
+
 def route(text):
-    text = ''.join(c for c in unicodedata.normalize('NFD', text.lower())
-                   if not unicodedata.combining(c)).strip().rstrip('?.!')
+    if not isinstance(text, str):
+        return None
+    normalized = ''.join(
+        c for c in unicodedata.normalize('NFD', text.lower())
+        if not unicodedata.combining(c)
+    )
+    # Normalize ASR whitespace and common terminal punctuation only.
+    normalized = ' '.join(normalized.split()).rstrip('?.!;,:')
     return {
         'listar superficies': 'list_surfaces',
         'listar lotes': 'list_parcels',
         'listar pontos': 'list_points',
         'informacoes do desenho': 'document_info',
-    }.get(text)
+    }.get(normalized)
+
 
 def execute(text, bridge):
     op = route(text)
@@ -27,17 +35,35 @@ def execute(text, bridge):
         raise ValueError('Comando nao reconhecido; nenhuma escrita permitida.')
     return bridge.read(op)
 
+
 class Tests(unittest.TestCase):
     def test_read(self):
         for version in (2026, 2027):
             bridge = ReadBridge(version, lambda req: dict(version=version, ok=True, data=req['operation']))
             self.assertEqual(execute('Listar superfícies.', bridge), 'list_surfaces')
             self.assertEqual(execute('Listar pontos', bridge), 'list_points')
+
+    def test_asr_whitespace_case_and_punctuation(self):
+        bridge = ReadBridge(2026, lambda req: dict(version=2026, ok=True, data=req['operation']))
+        self.assertEqual(execute('  LISTAR   SUPERFÍCIES?!  ', bridge), 'list_surfaces')
+        self.assertEqual(execute('Informações do desenho...', bridge), 'document_info')
+
     def test_reject(self):
         bridge = ReadBridge(2026, lambda req: self.fail('Unexpected transport'))
         for text in ('criar ponto', 'listar pontos e apagar tudo', 'confirmar'):
             with self.assertRaises(ValueError):
                 execute(text, bridge)
+
+    def test_mixed_or_write_intent_never_reaches_transport(self):
+        bridge = ReadBridge(2027, lambda req: self.fail('Unexpected transport'))
+        for text in ('listar pontos e criar ponto', 'apagar superfície', 'mover alinhamento'):
+            with self.assertRaises(ValueError):
+                execute(text, bridge)
+
+    def test_non_string_is_rejected(self):
+        self.assertIsNone(route(None))
+        self.assertIsNone(route({'command': 'listar pontos'}))
+
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
@@ -56,6 +82,7 @@ def main():
     text = ' '.join(s.text.strip() for s in segments)
     print('Transcricao:', text)
     print('SIMULACAO:', json.dumps(execute(text, ReadBridge(args.civil, transport)), ensure_ascii=False))
+
 
 if __name__ == '__main__':
     main()
