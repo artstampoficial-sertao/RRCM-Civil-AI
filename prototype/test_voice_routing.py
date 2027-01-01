@@ -34,6 +34,13 @@ class VoiceRoutingTests(unittest.TestCase):
             "gere um perfil longitudinal",
             "salve o desenho",
             "listar pontos e depois alterar o ponto 17",
+            "solicito a criação de um ponto COGO",
+            "preciso da exclusão do lote 12",
+            "faça a modificação da superfície EG",
+            "a alteração do alinhamento é necessária",
+            "execute a importação dos pontos",
+            "quero a atualização da superfície",
+            "faça o desenho de um novo perfil",
         )
         for command in blocked:
             with self.subTest(command=command):
@@ -47,6 +54,12 @@ class VoiceRoutingTests(unittest.TestCase):
                 self.assertIn("bloqueada", answer)
                 self.assertEqual(bridge.calls, [])
                 self.assertEqual(fallback_calls, [])
+
+    def test_document_info_read_is_not_blocked_by_drawing_noun(self):
+        bridge = FakeBridge()
+        answer = route("informações do desenho", bridge=bridge)
+        self.assertIn("Resultado da consulta", answer)
+        self.assertEqual(bridge.calls, ["document_info"])
 
     def test_unknown_non_write_question_uses_conversation_fallback(self):
         calls = []

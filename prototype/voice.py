@@ -20,25 +20,27 @@ READ_COMMANDS = {
 }
 
 # Fail closed before either a read or the conversational Ollama fallback.
+# Include nominalized PT-BR actions because ASR often emits these instead of
+# imperative verbs (e.g. "solicito a criação de um ponto").
 WRITE_INTENT = re.compile(
-    r"\b(criar|crie|cria|criei|criado|criada|"
-    r"apagar|apague|apaga|apagado|excluir|exclua|exclui|excluido|"
-    r"remover|remova|remove|removido|alterar|altere|altera|alterado|"
-    r"editar|edite|edita|editado|modificar|modifique|modifica|modificado|"
-    r"mover|mova|move|movido|deslocar|desloque|desloca|"
-    r"inserir|insira|insere|inserido|importar|importe|importa|importado|"
-    r"renomear|renomeie|renomeia|renomeado|explodir|exploda|"
+    r"\b(criar|crie|cria|criei|criado|criada|criacao|"
+    r"apagar|apague|apaga|apagado|excluir|exclua|exclui|excluido|exclusao|"
+    r"remover|remova|remove|removido|remocao|alterar|altere|altera|alterado|alteracao|"
+    r"editar|edite|edita|editado|edicao|modificar|modifique|modifica|modificado|modificacao|"
+    r"mover|mova|move|movido|movimentar|movimentacao|deslocar|desloque|desloca|"
+    r"inserir|insira|insere|inserido|insercao|importar|importe|importa|importado|importacao|"
+    r"renomear|renomeie|renomeia|renomeado|renomeacao|explodir|exploda|"
     r"recortar|recorte|recorta|estender|estenda|estende|aparar|apare|"
-    r"adicionar|adicione|adiciona|adicionado|acrescentar|acrescente|acrescenta|"
-    r"incluir|inclua|inclui|incluido|incluida|copiar|copie|copia|"
-    r"duplicar|duplique|duplica|atualizar|atualize|atualiza|atualizado|"
-    r"corrigir|corrija|corrige|corrigido|ajustar|ajuste|ajusta|ajustado|"
-    r"configurar|configure|configura|configurado|definir|defina|define|definido|"
-    r"recalcular|recalcule|recalcula|reconstruir|reconstrua|reconstrui|"
-    r"rotacionar|rotacione|rotaciona|espelhar|espelhe|espelha|"
-    r"exportar|exporte|exporta|gerar|gere|gera|gerado|gerada|"
+    r"adicionar|adicione|adiciona|adicionado|adicao|acrescentar|acrescente|acrescenta|"
+    r"incluir|inclua|inclui|incluido|incluida|inclusao|copiar|copie|copia|copiado|"
+    r"duplicar|duplique|duplica|duplicacao|atualizar|atualize|atualiza|atualizado|atualizacao|"
+    r"corrigir|corrija|corrige|corrigido|correcao|ajustar|ajuste|ajusta|ajustado|ajuste|"
+    r"configurar|configure|configura|configurado|configuracao|definir|defina|define|definido|"
+    r"recalcular|recalcule|recalcula|reconstruir|reconstrua|reconstrui|reconstrucao|"
+    r"rotacionar|rotacione|rotaciona|rotacao|espelhar|espelhe|espelha|espelhamento|"
+    r"exportar|exporte|exporta|exportacao|gerar|gere|gera|gerado|gerada|geracao|"
     r"desenhar|desenhe|desenha|faca|colocar|coloque|coloca|"
-    r"tracar|trace|traca|gravar|grave|salvar|salve|salva|"
+    r"tracar|trace|traca|tracado|tracado|gravacao|gravar|grave|salvar|salve|salva|salvamento|"
     r"write|create|delete|remove|update|modify|add|erase)\b"
 )
 
