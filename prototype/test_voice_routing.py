@@ -34,6 +34,13 @@ class VoiceRoutingTests(unittest.TestCase):
             "gere um perfil longitudinal",
             "salve o desenho",
             "listar pontos e depois alterar o ponto 17",
+            "solicito a criação de um ponto COGO",
+            "preciso da exclusão do lote 12",
+            "faça a modificação da superfície EG",
+            "a alteração do alinhamento é necessária",
+            "execute a importação dos pontos",
+            "quero a atualização da superfície",
+            "faça o desenho de um novo perfil",
         )
         for command in blocked:
             with self.subTest(command=command):
