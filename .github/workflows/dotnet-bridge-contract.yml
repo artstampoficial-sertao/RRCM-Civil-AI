@@ -1,0 +1,42 @@
+name: .NET bridge contract
+on:
+  push:
+    paths:
+      - "bridge-dotnet/**"
+      - ".github/workflows/dotnet-bridge-contract.yml"
+  pull_request:
+    paths:
+      - "bridge-dotnet/**"
+      - ".github/workflows/dotnet-bridge-contract.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  contract:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            sdk: "8.0.x"
+            framework: net8.0
+          - os: ubuntu-latest
+            sdk: "8.0.x"
+            framework: net8.0
+          - os: windows-latest
+            sdk: "10.0.x"
+            framework: net10.0
+          - os: ubuntu-latest
+            sdk: "10.0.x"
+            framework: net10.0
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: ${{ matrix.sdk }}
+      - name: Build contract
+        run: dotnet build bridge-dotnet/Rrcm.Bridge.Contracts/Rrcm.Bridge.Contracts.csproj -c Release -f ${{ matrix.framework }}
+      - name: Run protocol checks
+        run: dotnet run --project bridge-dotnet/Rrcm.Bridge.Contracts.Tests/Rrcm.Bridge.Contracts.Tests.csproj -c Release -f ${{ matrix.framework }}
