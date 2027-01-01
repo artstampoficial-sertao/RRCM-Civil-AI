@@ -4,10 +4,10 @@ import urllib.request
 import tempfile
 import wave
 import os
-
 import argparse
 import re
 import unicodedata
+
 from cad_read_contract import ReadBridge
 from local_read_transport import transport
 
@@ -20,14 +20,12 @@ READ_COMMANDS = {
 }
 
 # Fail closed before either a read or the conversational Ollama fallback.
-# The model is not an authorization mechanism and must never reinterpret
-# a write request as harmless conversation in the CAD control path.
 WRITE_INTENT = re.compile(
-    r"\\b(criar|crie|cria|apagar|apague|apaga|excluir|exclua|"
+    r"\b(criar|crie|cria|apagar|apague|apaga|excluir|exclua|"
     r"remover|remova|alterar|altere|editar|edite|modificar|modifique|"
     r"mover|mova|deslocar|desloque|inserir|insira|importar|importe|"
     r"renomear|renomeie|explodir|exploda|recortar|recorte|"
-    r"estender|estenda|aparar|apare|salvar|grave|gravar)\\b"
+    r"estender|estenda|aparar|apare|salvar|grave|gravar)\b"
 )
 
 
@@ -54,14 +52,12 @@ def whisper_settings(device="cpu", compute_type=None):
 
 
 def route(command, bridge=None, fallback=None):
-    # ASR may return repeated whitespace, punctuation, or non-text values.
-    # Malformed input must never reach the classifier or CAD transport.
     normalized = normalize_command(command)
     if normalized is None:
         return "Comando inválido. Nenhuma operação foi executada."
 
-    # Reject write-like intent even when mixed with an allowed read command.
-    # This is deliberately conservative: uncertain commands are not forwarded.
+    # Mixed read/write and ambiguous write-like requests are rejected before
+    # both the CAD transport and Ollama. The model never authorizes a CAD write.
     if WRITE_INTENT.search(normalized):
         return ("Solicitação de alteração bloqueada neste protótipo. "
                 "Nenhuma operação CAD foi executada.")
