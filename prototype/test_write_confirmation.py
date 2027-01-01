@@ -50,3 +50,64 @@ class ConfirmationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# Newer approval-token contract: explicit phrase, immutable snapshot and digest.
+try:
+    from .write_confirmation import WriteConfirmationGate
+except ImportError:
+    from write_confirmation import WriteConfirmationGate
+
+
+class ExplicitConfirmationTests(unittest.TestCase):
+    def test_exact_approval_is_single_use(self):
+        gate = WriteConfirmationGate()
+        pending = gate.propose("create_cogo_point", {"number": 17, "e": 10.0})
+        phrase = "CONFIRMAR " + pending.challenge
+        self.assertEqual(gate.confirm(pending.challenge, phrase).digest, pending.digest)
+        with self.assertRaises(ValueError):
+            gate.confirm(pending.challenge, phrase)
+
+    def test_wrong_phrase_consumes_challenge(self):
+        gate = WriteConfirmationGate()
+        pending = gate.propose("create_cogo_point", {"number": 17})
+        with self.assertRaises(ValueError):
+            gate.confirm(pending.challenge, "sim")
+        with self.assertRaises(ValueError):
+            gate.confirm(pending.challenge, "CONFIRMAR " + pending.challenge)
+
+    def test_expiry_is_enforced(self):
+        now = [100.0]
+        gate = WriteConfirmationGate(ttl_seconds=5, clock=lambda: now[0])
+        pending = gate.propose("move_point", {"number": 3, "x": 1, "y": 2})
+        now[0] = 105.1
+        with self.assertRaisesRegex(ValueError, "expirada"):
+            gate.confirm(pending.challenge, "CONFIRMAR " + pending.challenge)
+
+    def test_proposal_is_immutable_after_creation(self):
+        gate = WriteConfirmationGate()
+        payload = {"point": {"number": 8, "northing": 20.0}}
+        pending = gate.propose("update_point", payload)
+        payload["point"]["northing"] = 999.0
+        confirmed = gate.confirm(pending.challenge, "CONFIRMAR " + pending.challenge)
+        self.assertIn('"northing":20.0', confirmed.payload_json)
+
+    def test_discard_revokes_pending_approval(self):
+        gate = WriteConfirmationGate()
+        pending = gate.propose("delete_point", {"number": 9})
+        self.assertTrue(gate.discard(pending.challenge))
+        self.assertFalse(gate.discard(pending.challenge))
+        with self.assertRaises(ValueError):
+            gate.confirm(pending.challenge, "CONFIRMAR " + pending.challenge)
+
+    def test_non_finite_json_is_rejected(self):
+        gate = WriteConfirmationGate()
+        with self.assertRaisesRegex(ValueError, "JSON válido"):
+            gate.propose("create_point", {"elevation": float("nan")})
+
+    def test_ttl_and_operation_are_validated(self):
+        for ttl in (0, 0.5, 601):
+            with self.subTest(ttl=ttl), self.assertRaises(ValueError):
+                WriteConfirmationGate(ttl_seconds=ttl)
+        with self.assertRaises(ValueError):
+            WriteConfirmationGate().propose("  ", {"x": 1})
