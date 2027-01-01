@@ -59,7 +59,7 @@ class WriteConfirmationGate:
         pending = self._pending.pop(challenge, None)
         if pending is None:
             raise ValueError("Confirmação inexistente ou já utilizada")
-        if self._clock() > pending.expires_at:
+        if self._clock() >= pending.expires_at:
             raise ValueError("Confirmação expirada")
         if not isinstance(phrase, str) or not secrets.compare_digest(
                 phrase, "CONFIRMAR " + challenge):
