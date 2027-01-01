@@ -37,9 +37,10 @@ class VoiceReadTests(unittest.TestCase):
     def test_write_phrase_never_reaches_cad(self):
         send = Mock()
         fallback = Mock(return_value="Operação indisponível")
-        route("criar ponto", ReadBridge(2026, send), fallback)
+        answer = route("criar ponto", ReadBridge(2026, send), fallback)
+        self.assertIn("bloqueada", answer.lower())
         send.assert_not_called()
-        fallback.assert_called_once_with("criar ponto")
+        fallback.assert_not_called()
 
 
 if __name__ == "__main__":

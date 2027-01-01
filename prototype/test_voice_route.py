@@ -36,9 +36,10 @@ class VoiceRouteTests(unittest.TestCase):
     def test_write_request_not_sent_to_bridge(self):
         bridge = Mock()
         fallback = Mock(return_value="Somente leitura")
-        self.assertEqual(route("Excluir lote", bridge, fallback), "Somente leitura")
+        answer = route("Excluir lote", bridge, fallback)
+        self.assertIn("bloqueada", answer.lower())
         bridge.read.assert_not_called()
-        fallback.assert_called_once_with("Excluir lote")
+        fallback.assert_not_called()
 
 
 if __name__ == "__main__":
