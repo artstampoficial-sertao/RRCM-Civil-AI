@@ -18,6 +18,19 @@ READ_COMMANDS = {
     "informacoes do desenho": "document_info",
 }
 
+
+def whisper_settings(device="cpu", compute_type=None):
+    """Choose an explicit Faster-Whisper precision compatible with the target."""
+    if device not in ("cpu", "cuda"):
+        raise ValueError("Dispositivo Whisper deve ser cpu ou cuda")
+    if compute_type is None:
+        compute_type = "int8" if device == "cpu" else "float16"
+    allowed = {"cpu": {"int8"}, "cuda": {"int8", "int8_float16", "float16"}}
+    if compute_type not in allowed[device]:
+        raise ValueError(f"Precisão {compute_type} não permitida para {device}")
+    return device, compute_type
+
+
 def route(command, bridge=None, fallback=None):
     # ASR may return repeated whitespace, punctuation, or non-text values.
     # Malformed input must never reach the classifier or CAD transport.
@@ -37,23 +50,34 @@ def route(command, bridge=None, fallback=None):
         return "Resultado da consulta: " + json.dumps(data, ensure_ascii=False)
     return (fallback or ask)(command)
 
+
 def ask(prompt, model="qwen2.5:3b"):
     data=json.dumps({"model":model,"stream":False,"messages":[{"role":"system","content":"Responda em português brasileiro. Você não está conectado ao Civil 3D. Não afirme ter alterado desenhos."},{"role":"user","content":prompt}]}).encode()
     req=urllib.request.Request("http://127.0.0.1:11434/api/chat",data=data,headers={"Content-Type":"application/json"})
     with urllib.request.urlopen(req,timeout=120) as response:
         return json.load(response)["message"]["content"]
 
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--civil", type=int, choices=(2026, 2027))
+    parser.add_argument("--whisper-model", default="small",
+                        choices=("tiny", "base", "small", "medium"))
+    parser.add_argument("--whisper-device", choices=("cpu", "cuda"), default="cpu",
+                        help="Use cuda para aceleração NVIDIA quando CUDA/cuDNN estiver instalado.")
+    parser.add_argument("--whisper-compute-type",
+                        choices=("int8", "int8_float16", "float16"),
+                        help="Padrão: int8 em CPU e float16 em CUDA.")
     args = parser.parse_args()
+    device, compute_type = whisper_settings(args.whisper_device, args.whisper_compute_type)
     bridge = ReadBridge(args.civil, transport) if args.civil else None
     print("CAD:", args.civil or "desativado", "| somente leitura")
+    print("Whisper:", args.whisper_model, device, compute_type)
     print("Comandos:", ", ".join(READ_COMMANDS))
     import sounddevice as sd
     import pyttsx3
     from faster_whisper import WhisperModel
-    whisper=WhisperModel("small",device="cpu",compute_type="int8")
+    whisper=WhisperModel(args.whisper_model, device=device, compute_type=compute_type)
     speaker=pyttsx3.init()
     for voice in speaker.getProperty("voices"):
         if any(s in (voice.name+" "+voice.id).lower() for s in ("brazil","brasil","pt-br","pt_br","maria","daniel")):
@@ -85,6 +109,7 @@ def main():
             speaker.say(answer); speaker.runAndWait()
         except Exception as exc:
             print("Falha:",exc)
+
 
 if __name__=="__main__":
     main()
