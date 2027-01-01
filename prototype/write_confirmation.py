@@ -26,6 +26,8 @@ class PendingWrite:
 class WriteConfirmationGate:
     """Issue and consume one-time approvals for an exact proposed write."""
 
+    MAX_PENDING = 256
+
     def __init__(self, ttl_seconds: float = 120.0,
                  clock: Callable[[], float] = time.monotonic) -> None:
         if not 1 <= ttl_seconds <= 600:
@@ -45,24 +47,34 @@ class WriteConfirmationGate:
     def propose(self, operation: str, payload: Any) -> PendingWrite:
         if not isinstance(operation, str) or not operation.strip():
             raise ValueError("Operação inválida")
+        now = self._clock()
+        self._pending = {
+            key: item for key, item in self._pending.items()
+            if now < item.expires_at
+        }
+        if len(self._pending) >= self.MAX_PENDING:
+            raise RuntimeError("Limite de confirmações pendentes atingido")
         snapshot = self._canonical_payload(payload)
         operation = operation.strip()
         digest = hashlib.sha256((operation + "\n" + snapshot).encode("utf-8")).hexdigest()
         challenge = secrets.token_urlsafe(18)
         pending = PendingWrite(operation, snapshot, digest, challenge,
-                               self._clock() + self._ttl)
+                               now + self._ttl)
         self._pending[challenge] = pending
         return pending
 
     def confirm(self, challenge: str, phrase: str) -> PendingWrite:
         """Consume approval; caller must still validate and execute the CAD transaction."""
+        if not isinstance(challenge, str) or not challenge.isascii():
+            raise ValueError("Código de confirmação inválido")
         pending = self._pending.pop(challenge, None)
         if pending is None:
             raise ValueError("Confirmação inexistente ou já utilizada")
         if self._clock() >= pending.expires_at:
             raise ValueError("Confirmação expirada")
-        if not isinstance(phrase, str) or not secrets.compare_digest(
-                phrase, "CONFIRMAR " + challenge):
+        expected_phrase = "CONFIRMAR " + challenge
+        if (not isinstance(phrase, str) or not phrase.isascii()
+                or not secrets.compare_digest(phrase, expected_phrase)):
             raise ValueError("Confirmação explícita não corresponde")
         expected = hashlib.sha256(
             (pending.operation + "\n" + pending.payload_json).encode("utf-8")
@@ -72,4 +84,6 @@ class WriteConfirmationGate:
         return pending
 
     def discard(self, challenge: str) -> bool:
+        if not isinstance(challenge, str) or not challenge.isascii():
+            return False
         return self._pending.pop(challenge, None) is not None
