@@ -8,6 +8,13 @@ import urllib.request
 import unittest
 from unittest.mock import patch
 
+
+class _RejectRedirects(urllib.request.HTTPRedirectHandler):
+    """A local CAD endpoint must never redirect bridge traffic elsewhere."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
 PORTS = {2026: 18726, 2027: 18727}
 OPERATIONS = {"document_info", "list_surfaces", "list_parcels", "list_points"}
 MAX_RESPONSE_BYTES = 1_048_576
@@ -32,7 +39,9 @@ def transport(request):
         method="POST",
     )
     # Ignore system proxy settings for local CAD traffic.
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    opener = urllib.request.build_opener(
+        urllib.request.ProxyHandler({}), _RejectRedirects()
+    )
     with opener.open(req, timeout=REQUEST_TIMEOUT_SECONDS) as response:
         raw = response.read(MAX_RESPONSE_BYTES + 1)
 
