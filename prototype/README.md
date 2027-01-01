@@ -19,3 +19,11 @@ Em outro:
 python bridge_health.py 2026
 ```
 Para 2027, use `--civil 2027` e `bridge_health.py 2027`. O diagnóstico verifica o endpoint local de saúde e rotula explicitamente a fixture como sintética; ele nunca declara que um processo Civil 3D foi validado. Testes: `python -m unittest discover -v`.
+
+
+## Aprovação de escritas (preparação, ainda sem executor CAD)
+`write_confirmation.py` fornece uma barreira de aprovação de uso único: vincula a confirmação a uma operação e ao snapshot JSON canônico do payload, expira em até 10 minutos e rejeita repetição ou frase incorreta. Para testar:
+```powershell
+python -m unittest -v test_bridge_health
+```
+**Limite importante:** confirmar aqui apenas libera o snapshot aprovado para uma camada futura. Este módulo não chama Civil 3D, não altera DWG e não substitui validação de parâmetros, transação CAD, permissões ou releitura pós-escrita. Escritas continuam desabilitadas até existir plugin real e executor transacional.
