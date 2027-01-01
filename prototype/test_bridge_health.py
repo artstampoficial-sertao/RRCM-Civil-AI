@@ -74,3 +74,59 @@ class HealthTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+# Write-approval gate tests (the gate never executes CAD operations).
+from write_confirmation import WriteConfirmationGate
+
+
+class FakeClock:
+    def __init__(self):
+        self.now = 10.0
+    def __call__(self):
+        return self.now
+
+
+class WriteConfirmationGateTests(unittest.TestCase):
+    def setUp(self):
+        self.clock = FakeClock()
+        self.gate = WriteConfirmationGate(ttl_seconds=30, clock=self.clock)
+
+    def test_confirmation_is_single_use_and_returns_exact_snapshot(self):
+        p = self.gate.propose("create_point", {"x": 10, "y": 20})
+        approved = self.gate.confirm(p.challenge, "CONFIRMAR " + p.challenge)
+        self.assertEqual(approved.operation, "create_point")
+        self.assertEqual(json.loads(approved.payload_json), {"x": 10, "y": 20})
+        with self.assertRaisesRegex(ValueError, "inexistente"):
+            self.gate.confirm(p.challenge, "CONFIRMAR " + p.challenge)
+
+    def test_wrong_phrase_consumes_challenge(self):
+        p = self.gate.propose("move_point", {"number": 7, "x": 1})
+        with self.assertRaisesRegex(ValueError, "não corresponde"):
+            self.gate.confirm(p.challenge, "sim")
+        with self.assertRaisesRegex(ValueError, "inexistente"):
+            self.gate.confirm(p.challenge, "CONFIRMAR " + p.challenge)
+
+    def test_expired_confirmation_is_rejected(self):
+        p = self.gate.propose("delete_surface", {"name": "S-1"})
+        self.clock.now += 31
+        with self.assertRaisesRegex(ValueError, "expirada"):
+            self.gate.confirm(p.challenge, "CONFIRMAR " + p.challenge)
+
+    def test_invalid_payload_and_operation_are_rejected(self):
+        with self.assertRaises(ValueError):
+            self.gate.propose("", {})
+        with self.assertRaises(ValueError):
+            self.gate.propose("create_point", {"bad": object()})
+        with self.assertRaises(ValueError):
+            self.gate.propose("create_point", {"z": float("nan")})
+
+    def test_ttl_is_bounded(self):
+        for ttl in (0, 601):
+            with self.assertRaises(ValueError):
+                WriteConfirmationGate(ttl_seconds=ttl)
+
+    def test_discard(self):
+        p = self.gate.propose("create_point", {"x": 0})
+        self.assertTrue(self.gate.discard(p.challenge))
+        self.assertFalse(self.gate.discard(p.challenge))
