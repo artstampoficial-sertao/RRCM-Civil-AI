@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import hashlib
 import json
 import secrets
+import threading
 import time
 from typing import Any, Callable
 
@@ -24,7 +25,7 @@ class PendingWrite:
 
 
 class WriteConfirmationGate:
-    """Issue and consume one-time approvals for an exact proposed write."""
+    """Issue and atomically consume one-time approvals for an exact write."""
 
     MAX_PENDING = 256
 
@@ -35,6 +36,9 @@ class WriteConfirmationGate:
         self._ttl = float(ttl_seconds)
         self._clock = clock
         self._pending: dict[str, PendingWrite] = {}
+        # Confirmation requests can arrive from concurrent MCP sessions.
+        # Guard all mutations so a challenge can never be consumed twice.
+        self._lock = threading.RLock()
 
     @staticmethod
     def _canonical_payload(payload: Any) -> str:
@@ -44,46 +48,54 @@ class WriteConfirmationGate:
         except (TypeError, ValueError) as exc:
             raise ValueError("Payload deve ser JSON válido e finito") from exc
 
-    def propose(self, operation: str, payload: Any) -> PendingWrite:
-        if not isinstance(operation, str) or not operation.strip():
-            raise ValueError("Operação inválida")
-        now = self._clock()
+    def _prune_expired(self, now: float) -> None:
         self._pending = {
             key: item for key, item in self._pending.items()
             if now < item.expires_at
         }
-        if len(self._pending) >= self.MAX_PENDING:
-            raise RuntimeError("Limite de confirmações pendentes atingido")
+
+    def propose(self, operation: str, payload: Any) -> PendingWrite:
+        if not isinstance(operation, str) or not operation.strip():
+            raise ValueError("Operação inválida")
         snapshot = self._canonical_payload(payload)
         operation = operation.strip()
-        digest = hashlib.sha256((operation + "\n" + snapshot).encode("utf-8")).hexdigest()
-        challenge = secrets.token_urlsafe(18)
-        pending = PendingWrite(operation, snapshot, digest, challenge,
-                               now + self._ttl)
-        self._pending[challenge] = pending
-        return pending
+        digest = hashlib.sha256(
+            (operation + "\n" + snapshot).encode("utf-8")
+        ).hexdigest()
+        with self._lock:
+            now = self._clock()
+            self._prune_expired(now)
+            if len(self._pending) >= self.MAX_PENDING:
+                raise RuntimeError("Limite de confirmações pendentes atingido")
+            challenge = secrets.token_urlsafe(18)
+            pending = PendingWrite(operation, snapshot, digest, challenge,
+                                   now + self._ttl)
+            self._pending[challenge] = pending
+            return pending
 
     def confirm(self, challenge: str, phrase: str) -> PendingWrite:
-        """Consume approval; caller must still validate and execute the CAD transaction."""
+        """Atomically consume approval; caller must still validate and execute CAD."""
         if not isinstance(challenge, str) or not challenge.isascii():
             raise ValueError("Código de confirmação inválido")
-        pending = self._pending.pop(challenge, None)
-        if pending is None:
-            raise ValueError("Confirmação inexistente ou já utilizada")
-        if self._clock() >= pending.expires_at:
-            raise ValueError("Confirmação expirada")
-        expected_phrase = "CONFIRMAR " + challenge
-        if (not isinstance(phrase, str) or not phrase.isascii()
-                or not secrets.compare_digest(phrase, expected_phrase)):
-            raise ValueError("Confirmação explícita não corresponde")
-        expected = hashlib.sha256(
-            (pending.operation + "\n" + pending.payload_json).encode("utf-8")
-        ).hexdigest()
-        if not secrets.compare_digest(expected, pending.digest):
-            raise ValueError("Proposta alterada; gere uma nova confirmação")
-        return pending
+        with self._lock:
+            pending = self._pending.pop(challenge, None)
+            if pending is None:
+                raise ValueError("Confirmação inexistente ou já utilizada")
+            if self._clock() >= pending.expires_at:
+                raise ValueError("Confirmação expirada")
+            expected_phrase = "CONFIRMAR " + challenge
+            if (not isinstance(phrase, str) or not phrase.isascii()
+                    or not secrets.compare_digest(phrase, expected_phrase)):
+                raise ValueError("Confirmação explícita não corresponde")
+            expected = hashlib.sha256(
+                (pending.operation + "\n" + pending.payload_json).encode("utf-8")
+            ).hexdigest()
+            if not secrets.compare_digest(expected, pending.digest):
+                raise ValueError("Proposta alterada; gere uma nova confirmação")
+            return pending
 
     def discard(self, challenge: str) -> bool:
         if not isinstance(challenge, str) or not challenge.isascii():
             return False
-        return self._pending.pop(challenge, None) is not None
+        with self._lock:
+            return self._pending.pop(challenge, None) is not None
