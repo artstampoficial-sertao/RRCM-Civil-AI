@@ -51,6 +51,21 @@ class MCPReadDispatchTests(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             configured_version("2025")
 
+    def test_list_operations_reject_non_list_data(self):
+        for operation in ("list_points", "list_surfaces", "list_parcels"):
+            with self.subTest(operation=operation), self.assertRaisesRegex(
+                RuntimeError, "invalid data"
+            ):
+                dispatch_read(2026, operation, lambda request: {
+                    "version": 2026, "ok": True, "data": {"unexpected": "object"}
+                })
+
+    def test_document_info_rejects_non_object_data(self):
+        with self.assertRaisesRegex(RuntimeError, "invalid data"):
+            dispatch_read(2027, "document_info", lambda request: {
+                "version": 2027, "ok": True, "data": []
+            })
+
 
 if __name__ == "__main__":
     unittest.main()
