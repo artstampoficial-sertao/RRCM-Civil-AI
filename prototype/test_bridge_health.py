@@ -72,10 +72,6 @@ class HealthTests(unittest.TestCase):
         self.assertFalse(result["validated_host"])
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 # Write-approval gate tests (the gate never executes CAD operations).
 from write_confirmation import WriteConfirmationGate
 
@@ -130,3 +126,7 @@ class WriteConfirmationGateTests(unittest.TestCase):
         p = self.gate.propose("create_point", {"x": 0})
         self.assertTrue(self.gate.discard(p.challenge))
         self.assertFalse(self.gate.discard(p.challenge))
+
+
+if __name__ == "__main__":
+    unittest.main()
