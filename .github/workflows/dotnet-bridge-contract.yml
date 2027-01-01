@@ -16,27 +16,19 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - os: windows-latest
-            sdk: "8.0.x"
-            framework: net8.0
-          - os: ubuntu-latest
-            sdk: "8.0.x"
-            framework: net8.0
-          - os: windows-latest
-            sdk: "10.0.x"
-            framework: net10.0
-          - os: ubuntu-latest
-            sdk: "10.0.x"
-            framework: net10.0
+        os: [windows-latest, ubuntu-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: ${{ matrix.sdk }}
-      - name: Build contract
-        run: dotnet build bridge-dotnet/Rrcm.Bridge.Contracts/Rrcm.Bridge.Contracts.csproj -c Release -f ${{ matrix.framework }}
-      - name: Run protocol checks
-        run: dotnet run --project bridge-dotnet/Rrcm.Bridge.Contracts.Tests/Rrcm.Bridge.Contracts.Tests.csproj -c Release -f ${{ matrix.framework }}
+          dotnet-version: |
+            8.0.x
+            10.0.x
+      - name: Build both target frameworks
+        run: dotnet build bridge-dotnet/Rrcm.Bridge.Contracts/Rrcm.Bridge.Contracts.csproj -c Release
+      - name: Run .NET 8 protocol checks
+        run: dotnet run --project bridge-dotnet/Rrcm.Bridge.Contracts.Tests/Rrcm.Bridge.Contracts.Tests.csproj -c Release -f net8.0
+      - name: Run .NET 10 protocol checks
+        run: dotnet run --project bridge-dotnet/Rrcm.Bridge.Contracts.Tests/Rrcm.Bridge.Contracts.Tests.csproj -c Release -f net10.0
