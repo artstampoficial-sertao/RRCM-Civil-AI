@@ -39,6 +39,7 @@ class MCPRegistrationTests(unittest.TestCase):
                 for name, fn in server.tools.items():
                     self.assertEqual(fn(), {"data": samples[name]})
                     send.assert_called_with({"version": version, "operation": name})
+                send.side_effect = None
                 send.return_value = {"version": 2025, "ok": True,
                                      "data": {"name": "wrong-version.dwg"}}
                 with self.assertRaises(RuntimeError):
