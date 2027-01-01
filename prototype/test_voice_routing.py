@@ -55,6 +55,12 @@ class VoiceRoutingTests(unittest.TestCase):
                 self.assertEqual(bridge.calls, [])
                 self.assertEqual(fallback_calls, [])
 
+    def test_document_info_read_is_not_blocked_by_drawing_noun(self):
+        bridge = FakeBridge()
+        answer = route("informações do desenho", bridge=bridge)
+        self.assertIn("Resultado da consulta", answer)
+        self.assertEqual(bridge.calls, ["document_info"])
+
     def test_unknown_non_write_question_uses_conversation_fallback(self):
         calls = []
         answer = route(
