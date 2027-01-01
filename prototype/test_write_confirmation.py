@@ -111,3 +111,12 @@ class ExplicitConfirmationTests(unittest.TestCase):
                 WriteConfirmationGate(ttl_seconds=ttl)
         with self.assertRaises(ValueError):
             WriteConfirmationGate().propose("  ", {"x": 1})
+
+
+    def test_exact_expiry_boundary_is_rejected(self):
+        now = [10.0]
+        gate = WriteConfirmationGate(ttl_seconds=3, clock=lambda: now[0])
+        pending = gate.propose("update_surface", {"name": "EG"})
+        now[0] = 13.0
+        with self.assertRaisesRegex(ValueError, "expirada"):
+            gate.confirm(pending.challenge, "CONFIRMAR " + pending.challenge)
