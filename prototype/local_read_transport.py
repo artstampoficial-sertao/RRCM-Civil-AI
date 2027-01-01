@@ -1,44 +1,119 @@
-"""Local HTTP transport for ReadBridge; no CAD plugin included."""
+"""Local HTTP transport for the read-only Civil 3D bridge.
+
+Only loopback endpoints and a fixed operation allowlist are accepted.
+The transport validates the response envelope before returning data.
+"""
 import json
 import urllib.request
 import unittest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
 PORTS = {2026: 18726, 2027: 18727}
 OPERATIONS = {"document_info", "list_surfaces", "list_parcels", "list_points"}
+MAX_RESPONSE_BYTES = 1_048_576
+REQUEST_TIMEOUT_SECONDS = 5
+
 
 def transport(request):
+    if not isinstance(request, dict):
+        raise ValueError("Request must be an object")
     version = request.get("version")
-    if version not in PORTS or request.get("operation") not in OPERATIONS:
+    operation = request.get("operation")
+    if version not in PORTS or operation not in OPERATIONS:
         raise ValueError("Unsupported request")
     if set(request) != {"version", "operation"}:
         raise ValueError("Unexpected fields")
+
     url = f"http://127.0.0.1:{PORTS[version]}/read"
-    req = urllib.request.Request(url, data=json.dumps(request).encode(),
-                                 headers={"Content-Type": "application/json"}, method="POST")
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(request).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
     # Ignore system proxy settings for local CAD traffic.
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    with opener.open(req, timeout=5) as response:
-        raw = response.read(1048577)
-    if len(raw) > 1048576:
+    with opener.open(req, timeout=REQUEST_TIMEOUT_SECONDS) as response:
+        raw = response.read(MAX_RESPONSE_BYTES + 1)
+
+    if len(raw) > MAX_RESPONSE_BYTES:
         raise ValueError("Response too large")
-    return json.loads(raw)
+    try:
+        envelope = json.loads(raw)
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("Invalid JSON response from CAD bridge") from exc
+    if not isinstance(envelope, dict):
+        raise ValueError("Invalid response envelope from CAD bridge")
+    if envelope.get("version") != version:
+        raise ValueError("CAD bridge version mismatch")
+    if envelope.get("ok") is not True or "data" not in envelope:
+        raise RuntimeError("CAD bridge read failed")
+    return envelope
+
 
 class Tests(unittest.TestCase):
-    @patch("urllib.request.build_opener")
-    def test_ports(self, build):
-        opener = build.return_value
-        response = opener.open.return_value.__enter__.return_value
-        response.read.return_value = b'{"ok":true}'
+    def _mock_response(self, body):
+        patcher = patch("urllib.request.build_opener")
+        build = patcher.start()
+        self.addCleanup(patcher.stop)
+        response = build.return_value.open.return_value.__enter__.return_value
+        response.read.return_value = body
+        return build, response
+
+    def test_ports_and_valid_envelope(self):
         for version, port in PORTS.items():
-            self.assertEqual(transport({"version":version,"operation":"list_points"}), {"ok":True})
-            self.assertEqual(opener.open.call_args.args[0].full_url, f"http://127.0.0.1:{port}/read")
+            with self.subTest(version=version):
+                build, _ = self._mock_response(
+                    json.dumps({"version": version, "ok": True, "data": []}).encode()
+                )
+                self.assertEqual(
+                    transport({"version": version, "operation": "list_points"}),
+                    {"version": version, "ok": True, "data": []},
+                )
+                args, kwargs = build.return_value.open.call_args
+                self.assertEqual(args[0].full_url, f"http://127.0.0.1:{port}/read")
+                self.assertEqual(kwargs["timeout"], REQUEST_TIMEOUT_SECONDS)
+
     @patch("urllib.request.build_opener")
-    def test_reject(self, build):
-        for req in ({"version":2025,"operation":"list_points"}, {"version":2026,"operation":"create_point"}):
-            with self.assertRaises(ValueError):
-                transport(req)
+    def test_reject_request_without_network(self, build):
+        requests = (
+            {"version": 2025, "operation": "list_points"},
+            {"version": 2026, "operation": "create_point"},
+            {"version": 2026, "operation": "list_points", "payload": {}},
+            [],
+        )
+        for request in requests:
+            with self.subTest(request=request), self.assertRaises(ValueError):
+                transport(request)
         build.assert_not_called()
+
+    def test_response_size_is_bounded(self):
+        self._mock_response(b"x" * (MAX_RESPONSE_BYTES + 1))
+        with self.assertRaisesRegex(ValueError, "too large"):
+            transport({"version": 2026, "operation": "list_points"})
+
+    def test_invalid_json_is_rejected(self):
+        self._mock_response(b"{not-json")
+        with self.assertRaisesRegex(ValueError, "Invalid JSON"):
+            transport({"version": 2026, "operation": "list_points"})
+
+    def test_non_object_response_is_rejected(self):
+        self._mock_response(b"[]")
+        with self.assertRaisesRegex(ValueError, "envelope"):
+            transport({"version": 2026, "operation": "list_points"})
+
+    def test_wrong_version_response_is_rejected(self):
+        self._mock_response(b'{"version":2027,"ok":true,"data":[]}')
+        with self.assertRaisesRegex(ValueError, "version mismatch"):
+            transport({"version": 2026, "operation": "list_points"})
+
+    def test_failed_or_incomplete_response_is_rejected(self):
+        for body in (b'{"version":2026,"ok":false}', b'{"version":2026,"ok":true}'):
+            with self.subTest(body=body):
+                self._mock_response(body)
+                with self.assertRaisesRegex(RuntimeError, "read failed"):
+                    transport({"version": 2026, "operation": "list_points"})
+
 
 if __name__ == "__main__":
     unittest.main()
