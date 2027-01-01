@@ -23,9 +23,10 @@ class HealthTests(unittest.TestCase):
         server = HTTPServer(("127.0.0.1", 0), Handler)
         worker = threading.Thread(target=server.serve_forever, daemon=True)
         worker.start()
-        self.addCleanup(server.shutdown)
-        self.addCleanup(worker.join)
+        # unittest executa cleanups em LIFO: parar, aguardar a thread e fechar o socket.
         self.addCleanup(server.server_close)
+        self.addCleanup(worker.join)
+        self.addCleanup(server.shutdown)
         return server.server_port
 
     def test_versions_are_isolated(self):
