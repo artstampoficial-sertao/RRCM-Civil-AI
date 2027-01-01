@@ -56,6 +56,42 @@ class VoiceRouterTests(unittest.TestCase):
         bridge.read.assert_not_called()
         fallback.assert_not_called()
 
+    def test_extended_write_vocabulary_fails_closed_before_fallback(self):
+        bridge = Mock()
+        fallback = Mock(side_effect=AssertionError("fallback must not run"))
+        commands = (
+            "adicione um ponto COGO",
+            "atualize a superfície EG",
+            "corrija o alinhamento principal",
+            "desenhe um perfil longitudinal",
+            "faça um lote novo",
+            "copie o ponto 42",
+            "gere uma superfície TIN",
+            "exporte o desenho para outro arquivo",
+            "como faço para criar um alinhamento?",
+            "add a COGO point",
+            "update surface style",
+        )
+        for command in commands:
+            with self.subTest(command=command):
+                result = route(command, bridge, fallback)
+                self.assertIn("bloqueada", result.lower())
+        bridge.read.assert_not_called()
+        fallback.assert_not_called()
+
+    def test_read_commands_remain_available(self):
+        bridge = Mock()
+        bridge.read.return_value = {"count": 2}
+        for command, expected in (
+            ("listar pontos", "list_points"),
+            ("listar superfícies", "list_surfaces"),
+            ("informações do desenho", "document_info"),
+        ):
+            with self.subTest(command=command):
+                route(command, bridge)
+                bridge.read.assert_called_with(expected)
+        self.assertEqual(bridge.read.call_count, 3)
+
     def test_cad_failure_returns_safe_message(self):
         bridge = Mock()
         bridge.read.side_effect = RuntimeError("offline")
