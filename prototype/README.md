@@ -27,3 +27,32 @@ Para 2027, use `--civil 2027` e `bridge_health.py 2027`. O diagnóstico verifica
 python -m unittest -v test_bridge_health
 ```
 **Limite importante:** confirmar aqui apenas libera o snapshot aprovado para uma camada futura. Este módulo não chama Civil 3D, não altera DWG e não substitui validação de parâmetros, transação CAD, permissões ou releitura pós-escrita. Escritas continuam desabilitadas até existir plugin real e executor transacional.
+
+
+## Servidor MCP somente leitura (2026/2027)
+O ponto de entrada MCP agora publica quatro ferramentas somente leitura: `drawing_info`, `list_cogo_points`, `list_surfaces` e `list_parcels`. Cada processo atende uma única versão Civil 3D e usa exclusivamente loopback.
+
+Em dois terminais separados, configure e execute a versão desejada:
+
+```powershell
+$env:RRCM_CIVIL_VERSION = "2026"
+python mcp_server.py
+```
+
+Para Civil 3D 2027, use `RRCM_CIVIL_VERSION = "2027"`. Configure o cliente MCP para iniciar um processo por versão. As portas permanecem 18726 (2026) e 18727 (2027).
+
+Antes de existir o plugin Autodesk, pode-se testar o protocolo com a fixture sintética:
+```powershell
+python cad_fixture.py --civil 2026
+# Em outro terminal:
+$env:RRCM_CIVIL_VERSION = "2026"
+python mcp_server.py
+```
+
+A fixture retorna dados fictícios e **não representa Civil 3D real**. O MCP não expõe ferramentas de escrita. Confirmações de escrita continuam isoladas e não são conectadas a nenhum executor CAD.
+
+Testes:
+```powershell
+python -m unittest -v test_mcp_server
+python -m unittest discover -v
+```
