@@ -1,7 +1,7 @@
 """Voice command routing regression tests; no microphone, Ollama or CAD host needed."""
 import unittest
 
-from voice import normalize_command, route
+from voice import normalize_command, route, whisper_settings
 
 
 class FakeBridge:
@@ -19,6 +19,12 @@ class VoiceRoutingTests(unittest.TestCase):
             normalize_command("  INFORMAÇÕES   do desenho?! "),
             "informacoes do desenho",
         )
+
+    def test_non_string_command_is_rejected_without_fallback(self):
+        calls = []
+        answer = route(None, fallback=lambda prompt: calls.append(prompt) or "unsafe")
+        self.assertIn("Comando inválido", answer)
+        self.assertEqual(calls, [])
 
     def test_read_intent_calls_only_allowlisted_read(self):
         bridge = FakeBridge()
@@ -65,6 +71,24 @@ class VoiceRoutingTests(unittest.TestCase):
         )
         self.assertIn("Conexão CAD não habilitada", answer)
         self.assertEqual(calls, [])
+
+    def test_whisper_defaults_match_cpu_and_cuda_targets(self):
+        self.assertEqual(whisper_settings("cpu"), ("cpu", "int8"))
+        self.assertEqual(whisper_settings("cuda"), ("cuda", "float16"))
+        self.assertEqual(
+            whisper_settings("cuda", "int8_float16"),
+            ("cuda", "int8_float16"),
+        )
+
+    def test_whisper_rejects_unsupported_device_and_precision(self):
+        for device, precision in (
+            ("directml", None),
+            ("cpu", "float16"),
+            ("cuda", "int8"),
+        ):
+            with self.subTest(device=device, precision=precision):
+                with self.assertRaises(ValueError):
+                    whisper_settings(device, precision)
 
 
 if __name__ == "__main__":
