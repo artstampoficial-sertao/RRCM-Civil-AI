@@ -45,4 +45,21 @@ Rejects(() => BridgeProtocol.ParseReadResponse(
     """[]""", 2026, ReadOperation.ListPoints),
     "non-object envelope rejected");
 
+// Validate every collection operation independently, not just COGO points.
+Rejects(() => BridgeProtocol.ParseReadResponse(
+    """{"version":2026,"ok":true,"data":[]}""", 2026, ReadOperation.DocumentInfo),
+    "document info array rejected");
+Rejects(() => BridgeProtocol.ParseReadResponse(
+    """{"version":2026,"ok":true,"data":{}}""", 2026, ReadOperation.ListSurfaces),
+    "surface object rejected");
+Rejects(() => BridgeProtocol.ParseReadResponse(
+    """{"version":2027,"ok":true,"data":{}}""", 2027, ReadOperation.ListParcels),
+    "parcel object rejected");
+Rejects(() => BridgeProtocol.ParseReadResponse(
+    """{"version":2027,"ok":true,"data":null}""", 2027, ReadOperation.ListPoints),
+    "null collection rejected");
+Rejects(() => BridgeProtocol.ParseReadResponse(
+    """{"version":2026,"ok":true,"data":[}""", 2026, ReadOperation.ListPoints),
+    "malformed JSON rejected");
+
 Console.WriteLine("All bridge contract checks passed.");
