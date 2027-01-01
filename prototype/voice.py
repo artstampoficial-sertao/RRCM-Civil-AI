@@ -39,7 +39,7 @@ WRITE_INTENT = re.compile(
     r"recalcular|recalcule|recalcula|reconstruir|reconstrua|reconstrui|reconstrucao|"
     r"rotacionar|rotacione|rotaciona|rotacao|espelhar|espelhe|espelha|espelhamento|"
     r"exportar|exporte|exporta|exportacao|gerar|gere|gera|gerado|gerada|geracao|"
-    r"desenhar|desenhe|desenha|desenho|faca|colocar|coloque|coloca|"
+    r"desenhar|desenhe|desenha|faca|colocar|coloque|coloca|"
     r"tracar|trace|traca|tracado|tracado|gravacao|gravar|grave|salvar|salve|salva|salvamento|"
     r"write|create|delete|remove|update|modify|add|erase)\b"
 )
