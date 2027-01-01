@@ -21,7 +21,7 @@ READ_COMMANDS = {
 
 # Fail closed before either a read or the conversational Ollama fallback.
 WRITE_INTENT = re.compile(
-    r"\\b(criar|crie|cria|criei|criado|criada|"
+    r"\b(criar|crie|cria|criei|criado|criada|"
     r"apagar|apague|apaga|apagado|excluir|exclua|exclui|excluido|"
     r"remover|remova|remove|removido|alterar|altere|altera|alterado|"
     r"editar|edite|edita|editado|modificar|modifique|modifica|modificado|"
@@ -39,7 +39,7 @@ WRITE_INTENT = re.compile(
     r"exportar|exporte|exporta|gerar|gere|gera|gerado|gerada|"
     r"desenhar|desenhe|desenha|faca|colocar|coloque|coloca|"
     r"tracar|trace|traca|gravar|grave|salvar|salve|salva|"
-    r"write|create|delete|remove|update|modify|add|erase)\\b"
+    r"write|create|delete|remove|update|modify|add|erase)\b"
 )
 
 
