@@ -11,9 +11,9 @@ def check(version, timeout=2):
         raise ValueError("Versão Civil 3D não suportada")
 
     url = f"http://127.0.0.1:{PORTS[version]}/health"
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     request = urllib.request.Request(url, method="GET")
     try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         with opener.open(request, timeout=timeout) as response:
             raw = response.read(4097)
     except urllib.error.HTTPError as exc:
