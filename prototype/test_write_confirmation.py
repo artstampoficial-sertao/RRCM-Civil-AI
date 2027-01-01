@@ -1,5 +1,6 @@
 """Regression tests for both confirmation contracts; no CAD connection."""
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 
 try:
     from .write_gate import WriteGate
@@ -61,6 +62,23 @@ class ExplicitConfirmationTests(unittest.TestCase):
         self.assertEqual(gate.confirm(pending.challenge, phrase).digest, pending.digest)
         with self.assertRaises(ValueError):
             gate.confirm(pending.challenge, phrase)
+
+    def test_concurrent_confirmation_consumes_challenge_exactly_once(self):
+        gate = WriteConfirmationGate()
+        pending = gate.propose("create_cogo_point", {"number": 17})
+        phrase = "CONFIRMAR " + pending.challenge
+
+        def attempt(_):
+            try:
+                gate.confirm(pending.challenge, phrase)
+                return "approved"
+            except ValueError:
+                return "rejected"
+
+        with ThreadPoolExecutor(max_workers=16) as pool:
+            results = list(pool.map(attempt, range(32)))
+        self.assertEqual(results.count("approved"), 1)
+        self.assertEqual(results.count("rejected"), 31)
 
     def test_wrong_phrase_consumes_challenge(self):
         gate = WriteConfirmationGate()
