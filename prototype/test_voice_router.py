@@ -38,12 +38,23 @@ class VoiceRouterTests(unittest.TestCase):
         self.assertEqual(route("explique datum", fallback=fallback), "Resposta local")
         fallback.assert_called_once_with("explique datum")
 
-    def test_cad_failure_returns_safe_message(self):
+    def test_write_intent_is_blocked_before_read_or_fallback(self):
         bridge = Mock()
-        bridge.read.side_effect = RuntimeError("offline")
-        result = route("listar lotes", bridge)
-        self.assertIn("Nenhuma alteração realizada", result)
-        bridge.read.assert_called_once_with("list_parcels")
+        fallback = Mock(side_effect=AssertionError("fallback must not run"))
+        commands = (
+            "crie um ponto",
+            "apague a superfície existente",
+            "alterar alinhamento",
+            "listar pontos e depois excluir um",
+            "por favor, insira uma parcela",
+            "renomeie o lote 12",
+        )
+        for command in commands:
+            with self.subTest(command=command):
+                result = route(command, bridge, fallback)
+                self.assertIn("bloqueada", result.lower())
+        bridge.read.assert_not_called()
+        fallback.assert_not_called()
 
     def test_cpu_defaults_to_int8(self):
         self.assertEqual(whisper_settings(), ("cpu", "int8"))
