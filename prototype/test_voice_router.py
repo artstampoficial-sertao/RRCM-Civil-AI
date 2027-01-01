@@ -1,0 +1,50 @@
+"""Regression tests for the interactive PT-BR voice router.
+
+These tests use an in-memory bridge stub; no microphone, Ollama or CAD host.
+Run with: python -m unittest discover -v
+"""
+import unittest
+from unittest.mock import Mock
+
+from voice import route
+
+
+class VoiceRouterTests(unittest.TestCase):
+    def test_accent_case_whitespace_and_terminal_punctuation(self):
+        bridge = Mock()
+        bridge.read.return_value = {"points": 3}
+        result = route("  LISTAR   PONTOS COGO?!  ", bridge)
+        self.assertIn('"points": 3', result)
+        bridge.read.assert_called_once_with("list_points")
+
+    def test_surface_alias_normalizes_whitespace(self):
+        bridge = Mock()
+        bridge.read.return_value = []
+        route("listar   superfícies.", bridge)
+        bridge.read.assert_called_once_with("list_surfaces")
+
+    def test_non_text_input_never_reaches_fallback_or_bridge(self):
+        bridge = Mock()
+        fallback = Mock(side_effect=AssertionError("fallback must not run"))
+        for value in (None, 7, {"command": "listar pontos"}):
+            with self.subTest(value=value):
+                result = route(value, bridge, fallback)
+                self.assertIn("inválido", result.lower())
+        bridge.read.assert_not_called()
+        fallback.assert_not_called()
+
+    def test_unknown_text_uses_supplied_fallback(self):
+        fallback = Mock(return_value="Resposta local")
+        self.assertEqual(route("explique datum", fallback=fallback), "Resposta local")
+        fallback.assert_called_once_with("explique datum")
+
+    def test_cad_failure_returns_safe_message(self):
+        bridge = Mock()
+        bridge.read.side_effect = RuntimeError("offline")
+        result = route("listar lotes", bridge)
+        self.assertIn("Nenhuma alteração realizada", result)
+        bridge.read.assert_called_once_with("list_parcels")
+
+
+if __name__ == "__main__":
+    unittest.main()
