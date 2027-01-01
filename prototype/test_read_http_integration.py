@@ -9,12 +9,18 @@ from cad_read_contract import ReadBridge
 import local_read_transport as local
 
 
+def sample(operation):
+    if operation == "document_info":
+        return {"name": "synthetic.dwg"}
+    return [{"name": "Synthetic terrain"}]
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         request = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.requests.append((self.path, request))
         result = {"version": self.server.version, "ok": True,
-                  "data": [{"name": "Synthetic terrain"}]}
+                  "data": sample(request["operation"])}
         body = json.dumps(result).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
@@ -43,7 +49,7 @@ class HTTPIntegrationTests(unittest.TestCase):
             for version, server in servers.items():
                 bridge = ReadBridge(version, local.transport)
                 for operation in ("document_info", "list_points", "list_surfaces", "list_parcels"):
-                    self.assertEqual(bridge.read(operation), [{"name": "Synthetic terrain"}])
+                    self.assertEqual(bridge.read(operation), sample(operation))
                     self.assertEqual(server.requests[-1], ("/read", {
                         "version": version, "operation": operation}))
                 with self.assertRaises(ValueError):

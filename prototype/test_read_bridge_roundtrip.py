@@ -8,12 +8,18 @@ from cad_read_contract import ReadBridge
 import local_read_transport as http
 
 
+def sample(operation):
+    if operation == "document_info":
+        return {"name": "synthetic.dwg"}
+    return [{"name": "SYNTHETIC"}]
+
+
 class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         req = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
         self.server.requests.append((self.path, req))
         body = json.dumps({"version": self.server.version, "ok": True,
-                           "data": ["SYNTHETIC"]}).encode()
+                           "data": sample(req["operation"])}).encode()
         self.send_response(200)
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
@@ -37,7 +43,7 @@ class RoundtripTests(unittest.TestCase):
                             bridge = ReadBridge(version, http.transport)
                             for op in ("document_info", "list_surfaces",
                                        "list_parcels", "list_points"):
-                                self.assertEqual(bridge.read(op), ["SYNTHETIC"])
+                                self.assertEqual(bridge.read(op), sample(op))
                             with self.assertRaises(ValueError):
                                 bridge.read("create_point")
                             self.assertEqual(len(server.requests), 4)

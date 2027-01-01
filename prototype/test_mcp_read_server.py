@@ -22,16 +22,26 @@ class MCPRegistrationTests(unittest.TestCase):
     def test_read_only_tools_and_versions(self):
         module = types.ModuleType("mcp.server.fastmcp")
         module.FastMCP = FakeMCP
+        samples = {
+            "document_info": {"name": "synthetic.dwg"},
+            "list_points": [],
+            "list_surfaces": [],
+            "list_parcels": [],
+        }
         with patch.dict(sys.modules, {"mcp.server.fastmcp": module}):
             for version in (2026, 2027):
-                send = Mock(return_value={"version": version, "ok": True, "data": []})
+                def send(request):
+                    return {"version": request["version"], "ok": True,
+                            "data": samples[request["operation"]]}
+                send = Mock(side_effect=send)
                 server = build_server(version, send)
-                self.assertEqual(set(server.tools), {
-                    "document_info", "list_points", "list_surfaces", "list_parcels"})
+                self.assertEqual(set(server.tools), set(samples))
                 for name, fn in server.tools.items():
-                    self.assertEqual(fn(), {"data": []})
+                    self.assertEqual(fn(), {"data": samples[name]})
                     send.assert_called_with({"version": version, "operation": name})
-                send.return_value = {"version": 2025, "ok": True, "data": []}
+                send.side_effect = None
+                send.return_value = {"version": 2025, "ok": True,
+                                     "data": {"name": "wrong-version.dwg"}}
                 with self.assertRaises(RuntimeError):
                     server.tools["document_info"]()
 
