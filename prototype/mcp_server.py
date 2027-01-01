@@ -12,6 +12,12 @@ from cad_read_contract import READ_OPERATIONS
 from local_read_transport import transport
 
 VERSION_ENV = "RRCM_CIVIL_VERSION"
+RESULT_TYPES = {
+    "document_info": dict,
+    "list_points": list,
+    "list_surfaces": list,
+    "list_parcels": list,
+}
 
 
 def configured_version(value: str | None = None) -> int:
@@ -34,6 +40,15 @@ def dispatch_read(version: int, operation: str,
         raise RuntimeError("CAD bridge version mismatch")
     if envelope.get("ok") is not True or "data" not in envelope:
         raise RuntimeError("CAD bridge read failed")
+
+    # Validate the operation's result shape at the MCP boundary. This prevents
+    # malformed bridge responses from being presented as valid CAD records.
+    expected_type = RESULT_TYPES[operation]
+    if not isinstance(envelope["data"], expected_type):
+        raise RuntimeError(
+            f"CAD bridge returned invalid data for {operation}: "
+            f"expected {expected_type.__name__}"
+        )
     return envelope["data"]
 
 
