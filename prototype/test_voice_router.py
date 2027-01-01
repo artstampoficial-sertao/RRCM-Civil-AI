@@ -6,7 +6,7 @@ Run with: python -m unittest discover -v
 import unittest
 from unittest.mock import Mock
 
-from voice import route
+from voice import route, whisper_settings
 
 
 class VoiceRouterTests(unittest.TestCase):
@@ -44,6 +44,19 @@ class VoiceRouterTests(unittest.TestCase):
         result = route("listar lotes", bridge)
         self.assertIn("Nenhuma alteração realizada", result)
         bridge.read.assert_called_once_with("list_parcels")
+
+    def test_cpu_defaults_to_int8(self):
+        self.assertEqual(whisper_settings(), ("cpu", "int8"))
+
+    def test_cuda_defaults_to_float16_for_supported_nvidia_gpu(self):
+        self.assertEqual(whisper_settings("cuda"), ("cuda", "float16"))
+
+    def test_cpu_rejects_float16(self):
+        with self.assertRaises(ValueError):
+            whisper_settings("cpu", "float16")
+
+    def test_cuda_allows_int8_float16(self):
+        self.assertEqual(whisper_settings("cuda", "int8_float16"), ("cuda", "int8_float16"))
 
 
 if __name__ == "__main__":
