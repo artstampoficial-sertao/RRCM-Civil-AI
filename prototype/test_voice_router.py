@@ -56,6 +56,13 @@ class VoiceRouterTests(unittest.TestCase):
         bridge.read.assert_not_called()
         fallback.assert_not_called()
 
+    def test_cad_failure_returns_safe_message(self):
+        bridge = Mock()
+        bridge.read.side_effect = RuntimeError("offline")
+        result = route("listar lotes", bridge)
+        self.assertIn("Nenhuma alteração realizada", result)
+        bridge.read.assert_called_once_with("list_parcels")
+
     def test_cpu_defaults_to_int8(self):
         self.assertEqual(whisper_settings(), ("cpu", "int8"))
 
