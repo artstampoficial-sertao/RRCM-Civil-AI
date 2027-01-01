@@ -75,16 +75,13 @@ class VoiceRoutingTests(unittest.TestCase):
     def test_whisper_defaults_match_cpu_and_cuda_targets(self):
         self.assertEqual(whisper_settings("cpu"), ("cpu", "int8"))
         self.assertEqual(whisper_settings("cuda"), ("cuda", "float16"))
-        self.assertEqual(
-            whisper_settings("cuda", "int8_float16"),
-            ("cuda", "int8_float16"),
-        )
+        self.assertEqual(whisper_settings("cuda", "int8_float16"), ("cuda", "int8_float16"))
+        self.assertEqual(whisper_settings("cuda", "int8"), ("cuda", "int8"))
 
     def test_whisper_rejects_unsupported_device_and_precision(self):
         for device, precision in (
             ("directml", None),
             ("cpu", "float16"),
-            ("cuda", "int8"),
         ):
             with self.subTest(device=device, precision=precision):
                 with self.assertRaises(ValueError):
