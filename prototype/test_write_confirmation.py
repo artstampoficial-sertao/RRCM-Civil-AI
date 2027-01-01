@@ -1,9 +1,13 @@
-"""Regression tests for the production confirmation gate; no CAD connection."""
+"""Regression tests for both confirmation contracts; no CAD connection."""
 import unittest
+
 try:
     from .write_gate import WriteGate
+    from .write_confirmation import WriteConfirmationGate
 except ImportError:
     from write_gate import WriteGate
+    from write_confirmation import WriteConfirmationGate
+
 
 class ConfirmationTests(unittest.TestCase):
     def test_once(self):
@@ -48,25 +52,6 @@ class ConfirmationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             WriteGate(2025)
 
-    def test_exact_expiry_boundary_is_rejected(self):
-        now = [10.0]
-        gate = WriteConfirmationGate(ttl_seconds=3, clock=lambda: now[0])
-        pending = gate.propose("update_surface", {"name": "EG"})
-        now[0] = 13.0
-        with self.assertRaisesRegex(ValueError, "expirada"):
-            gate.confirm(pending.challenge, "CONFIRMAR " + pending.challenge)
-
-
-if __name__ == "__main__":
-    unittest.main()
-
-
-# Newer approval-token contract: explicit phrase, immutable snapshot and digest.
-try:
-    from .write_confirmation import WriteConfirmationGate
-except ImportError:
-    from write_confirmation import WriteConfirmationGate
-
 
 class ExplicitConfirmationTests(unittest.TestCase):
     def test_exact_approval_is_single_use(self):
@@ -90,6 +75,14 @@ class ExplicitConfirmationTests(unittest.TestCase):
         gate = WriteConfirmationGate(ttl_seconds=5, clock=lambda: now[0])
         pending = gate.propose("move_point", {"number": 3, "x": 1, "y": 2})
         now[0] = 105.1
+        with self.assertRaisesRegex(ValueError, "expirada"):
+            gate.confirm(pending.challenge, "CONFIRMAR " + pending.challenge)
+
+    def test_exact_expiry_boundary_is_rejected(self):
+        now = [10.0]
+        gate = WriteConfirmationGate(ttl_seconds=3, clock=lambda: now[0])
+        pending = gate.propose("update_surface", {"name": "EG"})
+        now[0] = 13.0
         with self.assertRaisesRegex(ValueError, "expirada"):
             gate.confirm(pending.challenge, "CONFIRMAR " + pending.challenge)
 
@@ -121,3 +114,30 @@ class ExplicitConfirmationTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             WriteConfirmationGate().propose("  ", {"x": 1})
 
+    def test_non_string_or_non_ascii_challenge_is_rejected(self):
+        gate = WriteConfirmationGate()
+        for challenge in (None, [], {}, "não-ascii-ç"):
+            with self.subTest(challenge=challenge), self.assertRaises(ValueError):
+                gate.confirm(challenge, "CONFIRMAR")
+
+    def test_non_ascii_phrase_is_rejected_without_type_error(self):
+        gate = WriteConfirmationGate()
+        pending = gate.propose("create_point", {"x": 1})
+        with self.assertRaisesRegex(ValueError, "não corresponde"):
+            gate.confirm(pending.challenge, "CONFIRMAR ç")
+
+    def test_pending_approvals_are_bounded_and_expired_entries_pruned(self):
+        now = [0.0]
+        gate = WriteConfirmationGate(ttl_seconds=1, clock=lambda: now[0])
+        for index in range(gate.MAX_PENDING):
+            gate.propose("create_point", {"index": index})
+        with self.assertRaisesRegex(RuntimeError, "Limite"):
+            gate.propose("create_point", {"overflow": True})
+        now[0] = 1.0
+        fresh = gate.propose("create_point", {"fresh": True})
+        self.assertEqual(len(gate._pending), 1)
+        self.assertIn(fresh.challenge, gate._pending)
+
+
+if __name__ == "__main__":
+    unittest.main()
