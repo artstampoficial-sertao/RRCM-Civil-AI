@@ -19,8 +19,13 @@ READ_COMMANDS = {
 }
 
 def route(command, bridge=None, fallback=None):
+    # ASR may return repeated whitespace, punctuation, or non-text values.
+    # Malformed input must never reach the classifier or CAD transport.
+    if not isinstance(command, str):
+        return "Comando inválido. Nenhuma operação foi executada."
     normalized = "".join(c for c in unicodedata.normalize("NFD", command.lower())
-                         if not unicodedata.combining(c)).strip().rstrip(".?!")
+                         if not unicodedata.combining(c))
+    normalized = " ".join(normalized.split()).rstrip(".?!;,: ")
     operation = READ_COMMANDS.get(normalized)
     if operation:
         if bridge is None:
