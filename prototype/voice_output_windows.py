@@ -22,7 +22,7 @@ def _language_tags(languages: Any) -> list[str]:
     for item in languages:
         if isinstance(item, (bytes, bytearray)):
             raw = bytes(item)
-            if len(raw) >= 4 and (b"\\x00" in raw or any(byte < 32 for byte in raw)):
+            if len(raw) >= 4 and any(byte < 32 for byte in raw):
                 lcid = int.from_bytes(raw[:4], "little")
                 tags.append(_PORTUGUESE_LCIDS.get(lcid, f"lcid:{lcid:04x}"))
             else:
@@ -31,8 +31,7 @@ def _language_tags(languages: Any) -> list[str]:
                     tags.append(decoded)
         elif isinstance(item, int) and not isinstance(item, bool):
             tag = _PORTUGUESE_LCIDS.get(item)
-            if tag:
-                tags.append(tag)
+            tags.append(tag or f"lcid:{item:04x}")
         else:
             value = str(item).strip()
             # Some wrappers expose LCIDs as hexadecimal strings.
@@ -62,10 +61,9 @@ def select_portuguese_voice(voices: list[Any]) -> tuple[Any | None, str | None]:
             r"pt\s*[-/]\s*br|ptbr|brazilian|brasil", normalized
         ):
             candidates.append((0, voice, label))
-        elif (
-            any(tag.lower() == "pt-pt" for tag in tags)
-            or re.search(r"pt\s*[-/]\s*pt|portuguese|portugues", normalized)
-        ):
+        elif any(tag.lower() == "pt-pt" for tag in tags):
+            candidates.append((1, voice, label))
+        elif not tags and re.search(r"portuguese|portugues", normalized):
             candidates.append((1, voice, label))
     if not candidates:
         return None, None
