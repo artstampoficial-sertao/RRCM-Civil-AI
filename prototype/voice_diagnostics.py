@@ -67,9 +67,12 @@ def check_faster_whisper_cuda(import_module=importlib.import_module):
         count = ctranslate2.get_cuda_device_count()
     except (ImportError, AttributeError, OSError, RuntimeError):
         return {"available": False, "cuda_device_count": 0}
+    # bool is a subclass of int in Python; reject it explicitly so a
+    # malformed/mock runtime result cannot claim CUDA availability.
+    valid_count = type(count) is int and count >= 0
     return {
-        "available": isinstance(count, int) and count > 0,
-        "cuda_device_count": count if isinstance(count, int) and count >= 0 else 0,
+        "available": valid_count and count > 0,
+        "cuda_device_count": count if valid_count else 0,
     }
 
 
