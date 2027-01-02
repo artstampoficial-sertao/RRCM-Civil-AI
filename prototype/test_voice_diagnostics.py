@@ -60,10 +60,10 @@ class VoiceDiagnosticsTests(unittest.TestCase):
 
     def test_invalid_gpu_memory_ranges_are_rejected(self):
         for output in (
-            "NVIDIA GeForce RTX 3060, -1, 0\\n",
-            "NVIDIA GeForce RTX 3060, 6144, -1\\n",
-            "NVIDIA GeForce RTX 3060, 6144, 6145\\n",
-            "NVIDIA GeForce RTX 3060, 0, 0\\n",
+            "NVIDIA GeForce RTX 3060, -1, 0\n",
+            "NVIDIA GeForce RTX 3060, 6144, -1\n",
+            "NVIDIA GeForce RTX 3060, 6144, 6145\n",
+            "NVIDIA GeForce RTX 3060, 0, 0\n",
         ):
             with self.subTest(output=output):
                 result = detect_nvidia_gpu(
