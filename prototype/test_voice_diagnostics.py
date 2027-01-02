@@ -58,6 +58,14 @@ class VoiceDiagnosticsTests(unittest.TestCase):
         result = detect_nvidia_gpu(Mock(return_value=Mock(stdout="unknown")))
         self.assertFalse(result["available"])
 
+    def test_non_text_nvidia_output_is_rejected_without_crashing(self):
+        for output in (None, 123, b"not decoded"):
+            with self.subTest(output=output):
+                result = detect_nvidia_gpu(
+                    Mock(return_value=Mock(stdout=output))
+                )
+                self.assertFalse(result["available"])
+
     def test_invalid_gpu_memory_ranges_are_rejected(self):
         for output in (
             "NVIDIA GeForce RTX 3060, -1, 0\n",
