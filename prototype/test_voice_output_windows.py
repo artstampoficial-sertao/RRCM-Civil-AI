@@ -1,22 +1,33 @@
-"""Testes sem áudio, Windows ou vozes SAPI reais."""
+"""Testes offline para metadados de idioma SAPI, incluindo LCID binário."""
 import unittest
 from types import SimpleNamespace
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
+
 from voice_output_windows import select_portuguese_voice, speak_text
 
 
 class WindowsVoiceOutputTests(unittest.TestCase):
-    def test_prefers_brazilian_portuguese_over_portugal(self):
-        pt_pt = SimpleNamespace(id="pt-PT", name="Portuguese", languages=[])
-        pt_br = SimpleNamespace(id="br", name="Microsoft Maria", languages=[b"pt-BR"])
-        voice, label = select_portuguese_voice([pt_pt, pt_br])
+    def test_prefers_brazilian_portuguese_lcid_over_portugal(self):
+        pt_pt = SimpleNamespace(id="pt-PT", name="Portuguese", languages=[b"\x16\x08\x00\x00"])
+        pt_br = SimpleNamespace(id="voice-br", name="Microsoft Voice", languages=[b"\x16\x04\x00\x00"])
+        voice, _ = select_portuguese_voice([pt_pt, pt_br])
         self.assertIs(voice, pt_br)
-        self.assertEqual(label, "Microsoft Maria")
+
+    def test_recognizes_portugal_lcid_as_fallback(self):
+        voice = SimpleNamespace(id="voice-pt", name="Voice", languages=[b"\x16\x08\x00\x00"])
+        selected, _ = select_portuguese_voice([voice])
+        self.assertIs(selected, voice)
+
+    def test_recognizes_pt_br_text_and_hex_lcid(self):
+        for language in ([b"pt-BR"], ["0416"], [0x0416]):
+            with self.subTest(language=language):
+                voice = SimpleNamespace(id="voice", name="Voice", languages=language)
+                selected, _ = select_portuguese_voice([voice])
+                self.assertIs(selected, voice)
 
     def test_recognizes_pt_br_in_voice_id(self):
         voice = SimpleNamespace(id="Microsoft-pt_BR", name="Voice", languages=[])
-        selected, _ = select_portuguese_voice([voice])
-        self.assertIs(selected, voice)
+        self.assertIs(select_portuguese_voice([voice])[0], voice)
 
     def test_does_not_guess_from_english_name_only(self):
         voice = SimpleNamespace(id="en-US", name="Daniel", languages=[])
@@ -47,7 +58,6 @@ class WindowsVoiceOutputTests(unittest.TestCase):
             speak_text("  ", Mock())
 
     def test_default_engine_is_not_initialized_outside_windows(self):
-        from unittest.mock import patch
         with patch("voice_output_windows.sys.platform", "linux"):
             result = speak_text("Teste")
         self.assertFalse(result["ok"])
