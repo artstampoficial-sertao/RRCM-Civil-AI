@@ -1,6 +1,6 @@
 """Testes offline do diagnóstico local; sem Ollama, GPU ou Windows reais."""
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, patch
 
 import runtime_diagnostics as rd
 
@@ -13,13 +13,15 @@ class RuntimeDiagnosticsTests(unittest.TestCase):
             self.assertFalse(rd.check_python()["ok"])
 
     def test_ollama_is_pinned_to_loopback_and_proxy_is_disabled(self):
-        response = Mock()
-        response.__enter__ = Mock(return_value=response)
-        response.__exit__ = Mock(return_value=False)
+        response = MagicMock()
         response.read.return_value = b'{"models":[{"name":"qwen2.5:3b"}]}'
-        with patch.object(rd.urllib.request, "build_opener", return_value=Mock(open=Mock(return_value=response))) as build:
+        opener = MagicMock()
+        opener.open.return_value = response
+        with patch.object(rd.urllib.request, "build_opener", return_value=opener) as build:
             result = rd.check_ollama()
         self.assertTrue(result["model_available"])
+        request = opener.open.call_args.args[0]
+        self.assertEqual(request.full_url, "http://127.0.0.1:11434/api/tags")
         self.assertEqual(build.call_args.args[0].proxies, {})
 
     def test_ollama_unavailable_is_nonfatal(self):
