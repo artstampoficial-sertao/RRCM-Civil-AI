@@ -5,6 +5,7 @@ se não houver voz portuguesa, em vez de falar silenciosamente em outro idioma.
 """
 from __future__ import annotations
 import re
+import sys
 from typing import Any
 
 
@@ -45,6 +46,12 @@ def speak_text(text: str, engine: Any | None = None) -> dict:
     if not isinstance(text, str) or not text.strip():
         raise ValueError("Texto para síntese não pode ficar vazio")
     if engine is None:
+        if sys.platform != "win32":
+            return {
+                "ok": False,
+                "reason": "A síntese SAPI está disponível somente no Windows",
+                "spoken": False,
+            }
         import pyttsx3
         engine = pyttsx3.init()
     voice, label = select_portuguese_voice(engine.getProperty("voices"))
