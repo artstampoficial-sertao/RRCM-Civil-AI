@@ -22,14 +22,13 @@ def _language_tags(languages: Any) -> list[str]:
     for item in languages:
         if isinstance(item, (bytes, bytearray)):
             raw = bytes(item)
-            if len(raw) >= 4:
+            if len(raw) >= 4 and (b"\\x00" in raw or any(byte < 32 for byte in raw)):
                 lcid = int.from_bytes(raw[:4], "little")
-                tag = _PORTUGUESE_LCIDS.get(lcid)
-                if tag:
-                    tags.append(tag)
-            decoded = raw.decode("ascii", errors="ignore").strip("\x00 ")
-            if decoded:
-                tags.append(decoded)
+                tags.append(_PORTUGUESE_LCIDS.get(lcid, f"lcid:{lcid:04x}"))
+            else:
+                decoded = raw.decode("ascii", errors="ignore").strip("\x00 ")
+                if decoded:
+                    tags.append(decoded)
         elif isinstance(item, int) and not isinstance(item, bool):
             tag = _PORTUGUESE_LCIDS.get(item)
             if tag:
@@ -42,7 +41,7 @@ def _language_tags(languages: Any) -> list[str]:
             except ValueError:
                 lcid = -1
             tag = _PORTUGUESE_LCIDS.get(lcid)
-            tags.append(tag or value)
+            tags.append(tag or (f"lcid:{lcid:04x}" if lcid >= 0 else value))
     return tags
 
 
