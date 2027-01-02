@@ -25,6 +25,10 @@ class WindowsVoiceOutputTests(unittest.TestCase):
                 selected, _ = select_portuguese_voice([voice])
                 self.assertIs(selected, voice)
 
+    def test_explicit_non_portuguese_lcid_overrides_generic_name(self):
+        voice = SimpleNamespace(id="voice-en", name="Portuguese voice", languages=[b"\\x09\\x04\\x00\\x00"])
+        self.assertEqual(select_portuguese_voice([voice]), (None, None))
+
     def test_recognizes_pt_br_in_voice_id(self):
         voice = SimpleNamespace(id="Microsoft-pt_BR", name="Voice", languages=[])
         self.assertIs(select_portuguese_voice([voice])[0], voice)
