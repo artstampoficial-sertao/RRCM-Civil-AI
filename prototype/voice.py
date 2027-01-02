@@ -89,10 +89,38 @@ def route(command, bridge=None, fallback=None):
 
 
 def ask(prompt, model="qwen2.5:3b"):
-    data=json.dumps({"model":model,"stream":False,"messages":[{"role":"system","content":"Responda em português brasileiro. Você não está conectado ao Civil 3D. Não afirme ter alterado desenhos."},{"role":"user","content":prompt}]}).encode()
-    req=urllib.request.Request("http://127.0.0.1:11434/api/chat",data=data,headers={"Content-Type":"application/json"})
-    with urllib.request.urlopen(req,timeout=120) as response:
-        return json.load(response)["message"]["content"]
+    """Ask the local Ollama instance without proxy routing or unbounded reads."""
+    if not isinstance(prompt, str) or not prompt.strip():
+        raise ValueError("A pergunta não pode estar vazia")
+    if not isinstance(model, str) or not model.strip():
+        raise ValueError("Informe um modelo Ollama")
+    payload = {
+        "model": model,
+        "stream": False,
+        "messages": [
+            {"role": "system", "content": "Responda em português brasileiro. Você não está conectado ao Civil 3D. Não afirme ter alterado desenhos."},
+            {"role": "user", "content": prompt},
+        ],
+    }
+    request = urllib.request.Request(
+        "http://127.0.0.1:11434/api/chat",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(request, timeout=120) as response:
+        raw = response.read(1_048_577)
+    if len(raw) > 1_048_576:
+        raise ValueError("Resposta Ollama excede o limite de 1 MiB")
+    try:
+        result = json.loads(raw)
+        answer = result["message"]["content"]
+    except (UnicodeDecodeError, json.JSONDecodeError, KeyError, TypeError) as exc:
+        raise RuntimeError("Resposta inválida do Ollama local") from exc
+    if not isinstance(answer, str) or not answer.strip():
+        raise RuntimeError("Ollama retornou uma resposta vazia")
+    return answer.strip()
 
 
 def main():
