@@ -58,6 +58,19 @@ class VoiceDiagnosticsTests(unittest.TestCase):
         result = detect_nvidia_gpu(Mock(return_value=Mock(stdout="unknown")))
         self.assertFalse(result["available"])
 
+    def test_invalid_gpu_memory_ranges_are_rejected(self):
+        for output in (
+            "NVIDIA GeForce RTX 3060, -1, 0\\n",
+            "NVIDIA GeForce RTX 3060, 6144, -1\\n",
+            "NVIDIA GeForce RTX 3060, 6144, 6145\\n",
+            "NVIDIA GeForce RTX 3060, 0, 0\\n",
+        ):
+            with self.subTest(output=output):
+                result = detect_nvidia_gpu(
+                    Mock(return_value=Mock(stdout=output))
+                )
+                self.assertFalse(result["available"])
+
     def test_ollama_model_present(self):
         from io import BytesIO
         payload = {"models": [{"name": "qwen2.5:3b"}, {"name": "llama3.2:3b"}]}
