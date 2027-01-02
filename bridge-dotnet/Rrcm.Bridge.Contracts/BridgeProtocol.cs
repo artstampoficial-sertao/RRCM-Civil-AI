@@ -21,7 +21,7 @@ public sealed record BridgeRequest(int Version, string Operation)
             ReadOperation.ListPoints => "list_points",
             ReadOperation.ListSurfaces => "list_surfaces",
             ReadOperation.ListParcels => "list_parcels",
-            _ => throw new ArgumentOutOfRangeException(nameof(operation))
+            _ => throw new ArgumentOutOfRangeException(nameof(operation), "Unsupported read operation.")
         });
     }
 
@@ -39,7 +39,9 @@ public static class BridgeProtocol
     public static BridgeResponse ParseReadResponse(
         string json, int expectedVersion, ReadOperation operation)
     {
-        BridgeRequest.EnsureVersion(expectedVersion);
+        // Validate the enum before parsing untrusted response data. A casted
+        // undefined enum value must never silently fall through to Array.
+        _ = BridgeRequest.Create(expectedVersion, operation);
         using var document = JsonDocument.Parse(json);
         var root = document.RootElement;
 
