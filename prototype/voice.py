@@ -19,7 +19,6 @@ READ_COMMANDS = {
     "informacoes do desenho": "document_info",
 }
 
-# Fail closed before either a read or the conversational Ollama fallback.
 WRITE_INTENT = re.compile(
     r"\b(criar|crie|cria|criei|criado|criada|"
     r"apagar|apague|apaga|apagado|excluir|exclua|exclui|excluido|"
@@ -65,13 +64,21 @@ def whisper_settings(device="cpu", compute_type=None):
     return device, compute_type
 
 
+def speak_answer(text):
+    """Use the explicit Portuguese SAPI selector; never guess by voice name."""
+    from voice_output_windows import speak_text
+
+    result = speak_text(text)
+    if not result.get("spoken"):
+        print("Aviso de voz:", result.get("reason", "síntese não disponível"))
+    return result
+
+
 def route(command, bridge=None, fallback=None):
     normalized = normalize_command(command)
     if normalized is None:
         return "Comando inválido. Nenhuma operação foi executada."
 
-    # Mixed read/write and ambiguous write-like requests are rejected before
-    # both the CAD transport and Ollama. The model never authorizes a CAD write.
     if WRITE_INTENT.search(normalized):
         return ("Solicitação de alteração bloqueada neste protótipo. "
                 "Nenhuma operação CAD foi executada.")
@@ -112,16 +119,8 @@ def main():
     print("Whisper:", args.whisper_model, device, compute_type)
     print("Comandos:", ", ".join(READ_COMMANDS))
     import sounddevice as sd
-    import pyttsx3
     from faster_whisper import WhisperModel
     whisper=WhisperModel(args.whisper_model, device=device, compute_type=compute_type)
-    speaker=pyttsx3.init()
-    for voice in speaker.getProperty("voices"):
-        if any(s in (voice.name+" "+voice.id).lower() for s in ("brazil","brasil","pt-br","pt_br","maria","daniel")):
-            speaker.setProperty("voice",voice.id)
-            break
-    else:
-        print("Aviso: voz PT-BR não localizada; instale uma voz portuguesa no Windows.")
     while True:
         command=input("Enter para gravar 8 segundos; digite texto ou /sair: ")
         if command=="/sair": break
@@ -143,7 +142,7 @@ def main():
             print("Você:",command)
             answer=route(command, bridge)
             print("IA:",answer)
-            speaker.say(answer); speaker.runAndWait()
+            speak_answer(answer)
         except Exception as exc:
             print("Falha:",exc)
 
