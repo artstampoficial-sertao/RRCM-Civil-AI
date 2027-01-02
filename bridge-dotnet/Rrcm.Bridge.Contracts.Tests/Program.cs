@@ -66,4 +66,15 @@ Rejects(() => BridgeProtocol.ParseReadResponse(
     """{"version":2026,"ok":true,"data":[]}""", 2026, (ReadOperation)999),
     "undefined response operation rejected");
 
+
+var legacy2026 = Civil3DRuntimeProfile.Resolve(2026, 8);
+Check(legacy2026.TargetFramework == "net8.0-windows", "Civil 3D 2026 on .NET 8 selects net8 adapter");
+var updated2026 = Civil3DRuntimeProfile.Resolve(2026, 10);
+Check(updated2026.TargetFramework == "net10.0-windows", "updated Civil 3D 2026 on .NET 10 selects net10 adapter");
+var civil2027 = Civil3DRuntimeProfile.Resolve(2027, 10);
+Check(civil2027.TargetFramework == "net10.0-windows", "Civil 3D 2027 selects net10 adapter");
+Rejects(() => Civil3DRuntimeProfile.Resolve(2027, 8), "Civil 3D 2027 rejects .NET 8");
+Rejects(() => Civil3DRuntimeProfile.Resolve(2026, 9), "Civil 3D 2026 rejects unknown runtime");
+Rejects(() => Civil3DRuntimeProfile.Resolve(2025, 10), "unsupported Civil release rejects runtime profile");
+
 Console.WriteLine("All bridge contract checks passed.");
