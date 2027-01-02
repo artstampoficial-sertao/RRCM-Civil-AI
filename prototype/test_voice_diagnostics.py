@@ -28,6 +28,13 @@ class VoiceDiagnosticsTests(unittest.TestCase):
             with self.subTest(status=status):
                 self.assertFalse(detect_system_memory(lambda value=status: value)["available"])
 
+    def test_negative_available_memory_is_rejected(self):
+        result = detect_system_memory(lambda: {
+            "total_bytes": 32 * 1024 ** 3,
+            "available_bytes": -1,
+        })
+        self.assertFalse(result["available"])
+
     def test_unavailable_system_memory_is_nonfatal(self):
         result = detect_system_memory(lambda: (_ for _ in ()).throw(OSError("unavailable")))
         self.assertFalse(result["available"])
