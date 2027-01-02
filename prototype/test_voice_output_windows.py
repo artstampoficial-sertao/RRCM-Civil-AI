@@ -46,6 +46,14 @@ class WindowsVoiceOutputTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             speak_text("  ", Mock())
 
+    def test_default_engine_is_not_initialized_outside_windows(self):
+        from unittest.mock import patch
+        with patch("voice_output_windows.sys.platform", "linux"):
+            result = speak_text("Teste")
+        self.assertFalse(result["ok"])
+        self.assertFalse(result["spoken"])
+        self.assertIn("somente no Windows", result["reason"])
+
 
 if __name__ == "__main__":
     unittest.main()
