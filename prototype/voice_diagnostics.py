@@ -77,7 +77,10 @@ def detect_nvidia_gpu(run=subprocess.run):
         result = run(command, capture_output=True, text=True, timeout=3, check=True)
     except (FileNotFoundError, subprocess.SubprocessError, OSError):
         return {"available": False, "reason": "nvidia-smi indisponível"}
-    line = next((item.strip() for item in result.stdout.splitlines() if item.strip()), "")
+    output = getattr(result, "stdout", None)
+    if not isinstance(output, str):
+        return {"available": False, "reason": "resposta nvidia-smi inválida"}
+    line = next((item.strip() for item in output.splitlines() if item.strip()), "")
     parts = [part.strip() for part in line.split(",")]
     if len(parts) != 3:
         return {"available": False, "reason": "resposta nvidia-smi inválida"}
