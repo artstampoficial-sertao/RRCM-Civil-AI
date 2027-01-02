@@ -1,0 +1,60 @@
+"""Offline tests for local voice diagnostics."""
+import json
+import subprocess
+import unittest
+from unittest.mock import Mock
+
+from voice_diagnostics import check_ollama, detect_nvidia_gpu, build_report
+
+
+class VoiceDiagnosticsTests(unittest.TestCase):
+    def test_detects_rtx_3060_memory_without_assuming_model_performance(self):
+        run = Mock(return_value=Mock(
+            stdout="NVIDIA GeForce RTX 3060, 6144, 5120\n"
+        ))
+        result = detect_nvidia_gpu(run)
+        self.assertEqual(result["name"], "NVIDIA GeForce RTX 3060")
+        self.assertEqual(result["memory_total_mb"], 6144)
+        self.assertEqual(result["memory_free_mb"], 5120)
+        run.assert_called_once()
+        self.assertEqual(run.call_args.kwargs["timeout"], 3)
+
+    def test_missing_nvidia_smi_is_nonfatal(self):
+        result = detect_nvidia_gpu(Mock(side_effect=FileNotFoundError()))
+        self.assertFalse(result["available"])
+
+    def test_invalid_gpu_output_is_rejected(self):
+        result = detect_nvidia_gpu(Mock(return_value=Mock(stdout="unknown")))
+        self.assertFalse(result["available"])
+
+    def test_ollama_model_present(self):
+        response = Mock()
+        response.__enter__ = Mock(return_value=response)
+        response.__exit__ = Mock(return_value=False)
+        response.read = Mock(return_value=json.dumps({
+            "models": [{"name": "qwen2.5:3b"}, {"name": "llama3.2:3b"}]
+        }).encode())
+        # json.load reads the file-like object.
+        from io import BytesIO
+        opener = Mock(return_value=BytesIO(response.read()))
+        result = check_ollama(opener=opener)
+        self.assertTrue(result["available"])
+        self.assertTrue(result["model_installed"])
+        self.assertEqual(opener.call_args.kwargs["timeout"], 2)
+
+    def test_ollama_unavailable_is_nonfatal(self):
+        result = check_ollama(opener=Mock(side_effect=OSError()))
+        self.assertFalse(result["available"])
+        self.assertFalse(result["model_installed"])
+
+    def test_report_contains_no_audio_or_remote_claim(self):
+        run = Mock(side_effect=FileNotFoundError())
+        opener = Mock(side_effect=OSError())
+        report = build_report(run=run, opener=opener)
+        self.assertFalse(report["gpu"]["available"])
+        self.assertFalse(report["ollama"]["available"])
+        self.assertEqual(len(report["notes"]), 3)
+
+
+if __name__ == "__main__":
+    unittest.main()
