@@ -13,10 +13,10 @@ class RuntimeDiagnosticsTests(unittest.TestCase):
             self.assertFalse(rd.check_python()["ok"])
 
     def test_ollama_is_pinned_to_loopback_and_proxy_is_disabled(self):
-        response = MagicMock()
-        response.read.return_value = b'{"models":[{"name":"qwen2.5:3b"}]}'
         opener = MagicMock()
-        opener.open.return_value = response
+        opener.open.return_value.__enter__.return_value.read.return_value = (
+            b'{"models":[{"name":"qwen2.5:3b"}]}'
+        )
         with patch.object(rd.urllib.request, "build_opener", return_value=opener) as build:
             result = rd.check_ollama()
         self.assertTrue(result["model_available"])
