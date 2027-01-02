@@ -22,8 +22,6 @@ def transcribe_file(audio_path: str, model_size: str = "small",
     path = Path(audio_path)
     if not path.is_file():
         raise FileNotFoundError(str(path))
-    from faster_whisper import WhisperModel
-
     if device not in {"auto", "cuda", "cpu"}:
         raise ValueError("device deve ser auto, cuda ou cpu")
     selected_device = device
@@ -33,6 +31,7 @@ def transcribe_file(audio_path: str, model_size: str = "small",
             selected_device = "cuda" if ctranslate2.get_cuda_device_count() > 0 else "cpu"
         except (ImportError, AttributeError, RuntimeError):
             selected_device = "cpu"
+    from faster_whisper import WhisperModel
     compute_type = "int8_float16" if selected_device == "cuda" else "int8"
     model = WhisperModel(model_size, device=selected_device, compute_type=compute_type)
     started = time.perf_counter()
