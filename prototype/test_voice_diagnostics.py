@@ -4,7 +4,8 @@ import subprocess
 import unittest
 from unittest.mock import Mock
 
-from voice_diagnostics import check_ollama, detect_nvidia_gpu, build_report
+from voice_diagnostics import (check_ollama, detect_nvidia_gpu, build_report,
+                               check_faster_whisper_cuda)
 
 
 class VoiceDiagnosticsTests(unittest.TestCase):
@@ -47,12 +48,29 @@ class VoiceDiagnosticsTests(unittest.TestCase):
         self.assertFalse(result["available"])
         self.assertFalse(result["model_installed"])
 
+    def test_faster_whisper_cuda_runtime_is_detected(self):
+        class CTranslate2:
+            @staticmethod
+            def get_cuda_device_count():
+                return 1
+        modules = {"faster_whisper": object(), "ctranslate2": CTranslate2}
+        result = check_faster_whisper_cuda(lambda name: modules[name])
+        self.assertTrue(result["available"])
+        self.assertEqual(result["cuda_device_count"], 1)
+
+    def test_missing_cuda_runtime_is_reported_without_crashing(self):
+        result = check_faster_whisper_cuda(lambda name: (_ for _ in ()).throw(ImportError(name)))
+        self.assertFalse(result["available"])
+        self.assertEqual(result["cuda_device_count"], 0)
+
     def test_report_contains_no_audio_or_remote_claim(self):
         run = Mock(side_effect=FileNotFoundError())
         opener = Mock(side_effect=OSError())
-        report = build_report(run=run, opener=opener)
+        report = build_report(run=run, opener=opener,
+                              import_module=lambda name: (_ for _ in ()).throw(ImportError(name)))
         self.assertFalse(report["gpu"]["available"])
         self.assertFalse(report["ollama"]["available"])
+        self.assertFalse(report["faster_whisper_cuda"]["available"])
         self.assertEqual(len(report["notes"]), 3)
 
 
