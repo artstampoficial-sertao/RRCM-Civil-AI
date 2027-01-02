@@ -5,12 +5,14 @@ import json
 from voice import ask
 
 class VoiceTests(unittest.TestCase):
-    @patch("voice.urllib.request.urlopen")
-    def test_local_request(self, open_url):
-        open_url.return_value.__enter__.return_value=io.BytesIO(b'{"message":{"content":"OK"}}')
-        self.assertEqual(ask("teste"),"OK")
-        request=open_url.call_args.args[0]
-        self.assertEqual(request.full_url,"http://127.0.0.1:11434/api/chat")
+    @patch("voice.urllib.request.build_opener")
+    def test_local_request(self, build):
+        response = MagicMock()
+        response.read.return_value = b'{"message":{"content":"OK"}}'
+        build.return_value.open.return_value.__enter__.return_value = response
+        self.assertEqual(ask("teste"), "OK")
+        request = build.return_value.open.call_args.args[0]
+        self.assertEqual(request.full_url, "http://127.0.0.1:11434/api/chat")
         payload=json.loads(request.data)
         self.assertEqual(payload["model"],"qwen2.5:3b")
         self.assertFalse(payload["stream"])
