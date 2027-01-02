@@ -3,6 +3,7 @@
 Checks NVIDIA visibility and the local Ollama model inventory only.
 It does not download models, record audio, or contact external services.
 """
+import importlib
 import json
 import subprocess
 import urllib.request
@@ -58,13 +59,30 @@ def check_ollama(model=DEFAULT_MODEL, opener=urllib.request.urlopen):
     }
 
 
-def build_report(run=subprocess.run, opener=urllib.request.urlopen):
+def check_faster_whisper_cuda(import_module=importlib.import_module):
+    """Report CTranslate2 CUDA visibility; this is not an audio benchmark."""
+    try:
+        import_module("faster_whisper")
+        ctranslate2 = import_module("ctranslate2")
+        count = ctranslate2.get_cuda_device_count()
+    except (ImportError, AttributeError, OSError, RuntimeError):
+        return {"available": False, "cuda_device_count": 0}
+    return {
+        "available": isinstance(count, int) and count > 0,
+        "cuda_device_count": count if isinstance(count, int) and count >= 0 else 0,
+    }
+
+
+def build_report(run=subprocess.run, opener=urllib.request.urlopen,
+                 import_module=importlib.import_module):
     return {
         "gpu": detect_nvidia_gpu(run),
+        "faster_whisper_cuda": check_faster_whisper_cuda(import_module),
         "ollama": check_ollama(opener=opener),
         "notes": [
             "Diagnóstico local; nenhum áudio foi gravado.",
             "A disponibilidade da GPU não comprova que o Faster-Whisper usa CUDA.",
+            "A contagem CUDA do CTranslate2 não substitui um benchmark de transcrição real.",
             "A presença do modelo não comprova desempenho ou qualidade de resposta.",
         ],
     }
