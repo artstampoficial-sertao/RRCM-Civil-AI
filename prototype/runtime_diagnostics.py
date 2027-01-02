@@ -22,10 +22,14 @@ def check_ollama(model: str = "qwen2.5:3b", timeout: float = 1.5) -> dict:
         raise ValueError("Informe um nome de modelo Ollama")
     # Deliberately fixed to loopback: no configurable remote endpoint.
     request = urllib.request.Request("http://127.0.0.1:11434/api/tags", method="GET")
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
         with opener.open(request, timeout=timeout) as response:
-            payload = json.loads(response.read(262145))
+            raw = response.read(262145)
+        if len(raw) > 262144:
+            return {"reachable": False, "model_available": False,
+                    "detail": "response_too_large"}
+        payload = json.loads(raw)
     except Exception as exc:
         return {"reachable": False, "model_available": False,
                 "detail": type(exc).__name__}
