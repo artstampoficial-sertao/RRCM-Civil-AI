@@ -85,6 +85,8 @@ def detect_nvidia_gpu(run=subprocess.run):
         total_mb, free_mb = int(parts[1]), int(parts[2])
     except ValueError:
         return {"available": False, "reason": "memória da GPU inválida"}
+    if total_mb <= 0 or free_mb < 0 or free_mb > total_mb:
+        return {"available": False, "reason": "valores de memória da GPU fora do intervalo"}
     return {
         "available": True,
         "name": parts[0],
