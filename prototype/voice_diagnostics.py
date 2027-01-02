@@ -1,15 +1,70 @@
 """Local diagnostics for the PT-BR voice prototype.
 
-Checks NVIDIA visibility and the local Ollama model inventory only.
-It does not download models, record audio, or contact external services.
+Checks NVIDIA visibility, system memory, CTranslate2 CUDA visibility and local
+Ollama inventory. It does not download models, record audio or contact remote services.
 """
+import ctypes
 import importlib
 import json
+import os
 import subprocess
+import sys
 import urllib.request
 
 OLLAMA_TAGS_URL = "http://127.0.0.1:11434/api/tags"
 DEFAULT_MODEL = "qwen2.5:3b"
+
+
+def _read_system_memory():
+    """Return physical memory in bytes without adding a third-party dependency."""
+    if os.name == "nt":
+        class MEMORYSTATUSEX(ctypes.Structure):
+            _fields_ = [
+                ("dwLength", ctypes.c_ulong),
+                ("dwMemoryLoad", ctypes.c_ulong),
+                ("ullTotalPhys", ctypes.c_ulonglong),
+                ("ullAvailPhys", ctypes.c_ulonglong),
+                ("ullTotalPageFile", ctypes.c_ulonglong),
+                ("ullAvailPageFile", ctypes.c_ulonglong),
+                ("ullTotalVirtual", ctypes.c_ulonglong),
+                ("ullAvailVirtual", ctypes.c_ulonglong),
+                ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+            ]
+
+        status = MEMORYSTATUSEX()
+        status.dwLength = ctypes.sizeof(MEMORYSTATUSEX)
+        if not ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+            raise OSError("GlobalMemoryStatusEx failed")
+        return {"total_bytes": status.ullTotalPhys, "available_bytes": status.ullAvailPhys}
+
+    page_size = os.sysconf("SC_PAGE_SIZE")
+    total_pages = os.sysconf("SC_PHYS_PAGES")
+    available_pages = os.sysconf("SC_AVPHYS_PAGES")
+    return {
+        "total_bytes": page_size * total_pages,
+        "available_bytes": page_size * available_pages,
+    }
+
+
+def detect_system_memory(read_status=_read_system_memory):
+    """Report physical RAM; this is inventory, not an inference-performance test."""
+    try:
+        status = read_status()
+        total = status.get("total_bytes") if isinstance(status, dict) else None
+        available = status.get("available_bytes") if isinstance(status, dict) else None
+        if type(total) is not int or type(available) is not int:
+            raise ValueError("invalid memory values")
+        if total <= 0 or available < 0 or available > total:
+            raise ValueError("out-of-range memory values")
+    except (AttributeError, OSError, TypeError, ValueError):
+        return {"available": False}
+    return {
+        "available": True,
+        "total_bytes": total,
+        "available_bytes": available,
+        "total_gib": round(total / (1024 ** 3), 2),
+        "available_gib": round(available / (1024 ** 3), 2),
+    }
 
 
 def detect_nvidia_gpu(run=subprocess.run):
@@ -67,8 +122,6 @@ def check_faster_whisper_cuda(import_module=importlib.import_module):
         count = ctranslate2.get_cuda_device_count()
     except (ImportError, AttributeError, OSError, RuntimeError):
         return {"available": False, "cuda_device_count": 0}
-    # bool is a subclass of int in Python; reject it explicitly so a
-    # malformed/mock runtime result cannot claim CUDA availability.
     valid_count = type(count) is int and count >= 0
     return {
         "available": valid_count and count > 0,
@@ -77,15 +130,18 @@ def check_faster_whisper_cuda(import_module=importlib.import_module):
 
 
 def build_report(run=subprocess.run, opener=urllib.request.urlopen,
-                 import_module=importlib.import_module):
+                 import_module=importlib.import_module,
+                 memory_reader=_read_system_memory):
     return {
         "gpu": detect_nvidia_gpu(run),
+        "system_memory": detect_system_memory(memory_reader),
         "faster_whisper_cuda": check_faster_whisper_cuda(import_module),
         "ollama": check_ollama(opener=opener),
         "notes": [
             "Diagnóstico local; nenhum áudio foi gravado.",
             "A disponibilidade da GPU não comprova que o Faster-Whisper usa CUDA.",
             "A contagem CUDA do CTranslate2 não substitui um benchmark de transcrição real.",
+            "A RAM física disponível não comprova desempenho ou qualidade de resposta.",
             "A presença do modelo não comprova desempenho ou qualidade de resposta.",
         ],
     }
