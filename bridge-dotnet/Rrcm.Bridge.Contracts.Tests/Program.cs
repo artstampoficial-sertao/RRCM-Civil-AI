@@ -18,6 +18,7 @@ Check(BridgeRequest.Create(2026, ReadOperation.ListPoints).Operation == "list_po
 Check(BridgeRequest.Create(2027, ReadOperation.ListSurfaces).Version == 2027, "2027 version preserved");
 Check(BridgeProtocol.PortFor(2026) == 18726 && BridgeProtocol.PortFor(2027) == 18727, "version-specific ports");
 Rejects(() => BridgeRequest.EnsureVersion(2025), "unsupported Civil version rejected");
+Rejects(() => BridgeRequest.Create(2026, (ReadOperation)999), "undefined request operation rejected");
 
 var info = BridgeProtocol.ParseReadResponse(
     """{"version":2026,"ok":true,"data":{"name":"SYNTHETIC.dwg"}}""",
@@ -61,5 +62,8 @@ Rejects(() => BridgeProtocol.ParseReadResponse(
 Rejects(() => BridgeProtocol.ParseReadResponse(
     """{"version":2026,"ok":true,"data":[}""", 2026, ReadOperation.ListPoints),
     "malformed JSON rejected");
+Rejects(() => BridgeProtocol.ParseReadResponse(
+    """{"version":2026,"ok":true,"data":[]}""", 2026, (ReadOperation)999),
+    "undefined response operation rejected");
 
 Console.WriteLine("All bridge contract checks passed.");
