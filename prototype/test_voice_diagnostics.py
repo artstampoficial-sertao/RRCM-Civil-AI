@@ -63,6 +63,26 @@ class VoiceDiagnosticsTests(unittest.TestCase):
         self.assertFalse(result["available"])
         self.assertEqual(result["cuda_device_count"], 0)
 
+    def test_boolean_cuda_count_is_not_accepted_as_device_count(self):
+        class CTranslate2:
+            @staticmethod
+            def get_cuda_device_count():
+                return True
+        modules = {"faster_whisper": object(), "ctranslate2": CTranslate2}
+        result = check_faster_whisper_cuda(lambda name: modules[name])
+        self.assertFalse(result["available"])
+        self.assertEqual(result["cuda_device_count"], 0)
+
+    def test_negative_cuda_count_is_rejected(self):
+        class CTranslate2:
+            @staticmethod
+            def get_cuda_device_count():
+                return -1
+        modules = {"faster_whisper": object(), "ctranslate2": CTranslate2}
+        result = check_faster_whisper_cuda(lambda name: modules[name])
+        self.assertFalse(result["available"])
+        self.assertEqual(result["cuda_device_count"], 0)
+
     def test_report_contains_no_audio_or_remote_claim(self):
         run = Mock(side_effect=FileNotFoundError())
         opener = Mock(side_effect=OSError())
