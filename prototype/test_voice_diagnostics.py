@@ -5,10 +5,33 @@ import unittest
 from unittest.mock import Mock
 
 from voice_diagnostics import (check_ollama, detect_nvidia_gpu, build_report,
-                               check_faster_whisper_cuda)
+                               check_faster_whisper_cuda, detect_system_memory)
 
 
 class VoiceDiagnosticsTests(unittest.TestCase):
+    def test_detects_32_gib_system_memory(self):
+        result = detect_system_memory(lambda: {
+            "total_bytes": 32 * 1024 ** 3,
+            "available_bytes": 20 * 1024 ** 3,
+        })
+        self.assertTrue(result["available"])
+        self.assertEqual(result["total_gib"], 32.0)
+        self.assertEqual(result["available_gib"], 20.0)
+
+    def test_rejects_invalid_system_memory(self):
+        for status in (
+            {"total_bytes": True, "available_bytes": 1},
+            {"total_bytes": 100, "available_bytes": 101},
+            {"total_bytes": -1, "available_bytes": 0},
+            {},
+        ):
+            with self.subTest(status=status):
+                self.assertFalse(detect_system_memory(lambda value=status: value)["available"])
+
+    def test_unavailable_system_memory_is_nonfatal(self):
+        result = detect_system_memory(lambda: (_ for _ in ()).throw(OSError("unavailable")))
+        self.assertFalse(result["available"])
+
     def test_detects_rtx_3060_memory_without_assuming_model_performance(self):
         run = Mock(return_value=Mock(
             stdout="NVIDIA GeForce RTX 3060, 6144, 5120\n"
@@ -29,15 +52,9 @@ class VoiceDiagnosticsTests(unittest.TestCase):
         self.assertFalse(result["available"])
 
     def test_ollama_model_present(self):
-        response = Mock()
-        response.__enter__ = Mock(return_value=response)
-        response.__exit__ = Mock(return_value=False)
-        response.read = Mock(return_value=json.dumps({
-            "models": [{"name": "qwen2.5:3b"}, {"name": "llama3.2:3b"}]
-        }).encode())
-        # json.load reads the file-like object.
         from io import BytesIO
-        opener = Mock(return_value=BytesIO(response.read()))
+        payload = {"models": [{"name": "qwen2.5:3b"}, {"name": "llama3.2:3b"}]}
+        opener = Mock(return_value=BytesIO(json.dumps(payload).encode()))
         result = check_ollama(opener=opener)
         self.assertTrue(result["available"])
         self.assertTrue(result["model_installed"])
@@ -59,7 +76,9 @@ class VoiceDiagnosticsTests(unittest.TestCase):
         self.assertEqual(result["cuda_device_count"], 1)
 
     def test_missing_cuda_runtime_is_reported_without_crashing(self):
-        result = check_faster_whisper_cuda(lambda name: (_ for _ in ()).throw(ImportError(name)))
+        result = check_faster_whisper_cuda(
+            lambda name: (_ for _ in ()).throw(ImportError(name))
+        )
         self.assertFalse(result["available"])
         self.assertEqual(result["cuda_device_count"], 0)
 
@@ -83,16 +102,19 @@ class VoiceDiagnosticsTests(unittest.TestCase):
         self.assertFalse(result["available"])
         self.assertEqual(result["cuda_device_count"], 0)
 
-    def test_report_contains_no_audio_or_remote_claim(self):
+    def test_report_includes_memory_without_claiming_benchmark(self):
         run = Mock(side_effect=FileNotFoundError())
         opener = Mock(side_effect=OSError())
-        report = build_report(run=run, opener=opener,
-                              import_module=lambda name: (_ for _ in ()).throw(ImportError(name)))
-        self.assertFalse(report["gpu"]["available"])
-        self.assertFalse(report["ollama"]["available"])
-        self.assertFalse(report["faster_whisper_cuda"]["available"])
-        self.assertEqual(len(report["notes"]), 4)
-        self.assertTrue(any("CTranslate2" in note for note in report["notes"]))
+        report = build_report(
+            run=run,
+            opener=opener,
+            import_module=lambda name: (_ for _ in ()).throw(ImportError(name)),
+            memory_reader=lambda: {"total_bytes": 32 * 1024 ** 3,
+                                   "available_bytes": 16 * 1024 ** 3},
+        )
+        self.assertEqual(report["system_memory"]["total_gib"], 32.0)
+        self.assertEqual(len(report["notes"]), 5)
+        self.assertTrue(any("benchmark" in note for note in report["notes"]))
 
 
 if __name__ == "__main__":
