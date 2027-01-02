@@ -71,7 +71,8 @@ class VoiceDiagnosticsTests(unittest.TestCase):
         self.assertFalse(report["gpu"]["available"])
         self.assertFalse(report["ollama"]["available"])
         self.assertFalse(report["faster_whisper_cuda"]["available"])
-        self.assertEqual(len(report["notes"]), 3)
+        self.assertEqual(len(report["notes"]), 4)
+        self.assertTrue(any("CTranslate2" in note for note in report["notes"]))
 
 
 if __name__ == "__main__":
