@@ -1,39 +1,72 @@
-"""Saída de voz PT-BR usando vozes instaladas via pyttsx3/SAPI no Windows.
+"""Saída de voz PT-BR via vozes instaladas no Windows (SAPI/pyttsx3).
 
-Não instala vozes nem envia texto para serviços remotos. Falha explicitamente
-se não houver voz portuguesa, em vez de falar silenciosamente em outro idioma.
+SAPI costuma expor idiomas como LCID binário, não como texto BCP-47.
+Este módulo reconhece também os LCIDs portugueses 0x0416 (Brasil) e
+0x0816 (Portugal). Não instala vozes nem envia texto a serviços remotos.
 """
 from __future__ import annotations
+
 import re
 import sys
 from typing import Any
 
+_PORTUGUESE_LCIDS = {0x0416: "pt-BR", 0x0816: "pt-PT"}
 
-def _voice_metadata(voice: Any) -> tuple[str, str]:
+
+def _language_tags(languages: Any) -> list[str]:
+    if languages is None:
+        return []
+    if isinstance(languages, (str, bytes, bytearray, int)):
+        languages = (languages,)
+    tags: list[str] = []
+    for item in languages:
+        if isinstance(item, (bytes, bytearray)):
+            raw = bytes(item)
+            if len(raw) >= 4:
+                lcid = int.from_bytes(raw[:4], "little")
+                tag = _PORTUGUESE_LCIDS.get(lcid)
+                if tag:
+                    tags.append(tag)
+            decoded = raw.decode("ascii", errors="ignore").strip("\x00 ")
+            if decoded:
+                tags.append(decoded)
+        elif isinstance(item, int) and not isinstance(item, bool):
+            tag = _PORTUGUESE_LCIDS.get(item)
+            if tag:
+                tags.append(tag)
+        else:
+            value = str(item).strip()
+            # Some wrappers expose LCIDs as hexadecimal strings.
+            try:
+                lcid = int(value, 16)
+            except ValueError:
+                lcid = -1
+            tag = _PORTUGUESE_LCIDS.get(lcid)
+            tags.append(tag or value)
+    return tags
+
+
+def _voice_metadata(voice: Any) -> tuple[str, str, list[str]]:
     name = str(getattr(voice, "name", "") or "")
     voice_id = str(getattr(voice, "id", "") or "")
-    languages = getattr(voice, "languages", ()) or ()
-    if isinstance(languages, (str, bytes)):
-        languages = (languages,)
-    values = []
-    for item in languages:
-        if isinstance(item, bytes):
-            values.extend((item.decode("utf-8", errors="ignore"),
-                           item.decode("latin-1", errors="ignore")))
-        else:
-            values.append(str(item))
-    return " ".join((name, voice_id, *values)), name or voice_id
+    tags = _language_tags(getattr(voice, "languages", ()))
+    return " ".join((name, voice_id, *tags)), name or voice_id, tags
 
 
 def select_portuguese_voice(voices: list[Any]) -> tuple[Any | None, str | None]:
-    """Prefer explicit pt-BR; accept Portuguese/pt-PT only as a fallback."""
+    """Prefer explicit pt-BR; accept pt-PT/Portuguese only as a fallback."""
     candidates = []
     for voice in voices:
-        metadata, label = _voice_metadata(voice)
+        metadata, label, tags = _voice_metadata(voice)
         normalized = metadata.lower().replace("_", "-")
-        if re.search(r"pt\s*[-/]\s*br|ptbr|brazilian|brasil", normalized):
+        if any(tag.lower() == "pt-br" for tag in tags) or re.search(
+            r"pt\s*[-/]\s*br|ptbr|brazilian|brasil", normalized
+        ):
             candidates.append((0, voice, label))
-        elif re.search(r"pt\s*[-/]\s*pt|portuguese|portugues", normalized):
+        elif (
+            any(tag.lower() == "pt-pt" for tag in tags)
+            or re.search(r"pt\s*[-/]\s*pt|portuguese|portugues", normalized)
+        ):
             candidates.append((1, voice, label))
     if not candidates:
         return None, None
@@ -56,8 +89,11 @@ def speak_text(text: str, engine: Any | None = None) -> dict:
         engine = pyttsx3.init()
     voice, label = select_portuguese_voice(engine.getProperty("voices"))
     if voice is None:
-        return {"ok": False, "reason": "Nenhuma voz portuguesa instalada no Windows",
-                "spoken": False}
+        return {
+            "ok": False,
+            "reason": "Nenhuma voz portuguesa instalada no Windows",
+            "spoken": False,
+        }
     engine.setProperty("voice", voice.id)
     engine.say(text.strip())
     engine.runAndWait()
